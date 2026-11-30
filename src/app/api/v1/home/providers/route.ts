@@ -5,6 +5,7 @@ import { createCaptainClient } from '@/lib/http/captain-client';
 import { getCacheManager } from '@/lib/cache/redis';
 import { logger, generateRequestId } from '@/lib/observability/logger';
 import type { ApiResponse, DramaCard, ProviderSectionData } from '@/lib/types';
+import { fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -53,7 +54,7 @@ export async function GET(request: Request): Promise<NextResponse> {
           return null;
         }
 
-        const response = await captainClient.get(resolved.url, {
+        const response = provider.slug === 'dramabite' ? null : await captainClient.get(resolved.url, {
           provider: provider.slug,
           requestId,
           timeout: 8000,
@@ -64,7 +65,7 @@ export async function GET(request: Request): Promise<NextResponse> {
           return null;
         }
 
-        const dramas = adapter.mapHome(response.data);
+        const dramas = provider.slug === 'dramabite' ? await fetchDramaBiteCatalog() : adapter.mapHome(response!.data);
 
         logger.info('provider_section_fetched', {
           requestId,

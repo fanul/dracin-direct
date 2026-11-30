@@ -7,6 +7,7 @@ import type { PlaybackResponse } from '../types';
 import { getDramaBoxPlayback, getShortMaxPlayback } from '../providers/dramabox';
 import { getFlickReelsPlayback, getFreeReelsPlayback } from '../providers/sansekai-reels';
 import { getSansekaiPlayback, type SansekaiPlayableProvider } from '../providers/sansekai';
+import { getDramaBitePlayback } from '../providers/dramabite';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -93,6 +94,7 @@ export async function getPlaybackUrl(
     throw new Error('RATE_LIMITED');
   }
 
+  if (providerSlug === 'dramabite') return getDramaBitePlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'dramabox') {
     return getDramaBoxPlayback(providerDramaId, providerEpisodeId);
   }

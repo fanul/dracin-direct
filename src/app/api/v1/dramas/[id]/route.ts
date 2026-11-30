@@ -8,6 +8,7 @@ import type { ApiResponse, DramaDetail, DramaCard } from '@/lib/types';
 import { fetchDramaBoxDetail, fetchShortMaxDetail } from '@/lib/providers/dramabox';
 import { fetchFlickReelsDetail, fetchFreeReelsDetail } from '@/lib/providers/sansekai-reels';
 import { fetchSansekaiDetail, type SansekaiPlayableProvider } from '@/lib/providers/sansekai';
+import { fetchDramaBiteDetail } from '@/lib/providers/dramabite';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -50,6 +51,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('dramabite:')) {
+      const drama = await fetchDramaBiteDetail(normalizedId.slice('dramabite:'.length));
+      if (drama) return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
     if (normalizedId.startsWith('dramabox:')) {
       const drama = await fetchDramaBoxDetail(normalizedId.slice('dramabox:'.length));
       if (drama) return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
