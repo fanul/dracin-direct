@@ -28,4 +28,12 @@ describe('DramaBite direct provider', () => {
       expect(new URL(String(url)).searchParams.has('time')).toBe(true);
     }
   });
+
+  it('serves playback without optional DB, cache, or download backends', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ link_info: { video_link_m3u8: 'video/11775/1/index.m3u8?wsSecret=x&wsTime=123' } })).mockResolvedValueOnce(new Response('#EXTM3U\n#EXTINF:1\nsegment.ts')));
+    const { GET } = await import('@/app/api/v1/playback/route');
+    const response = await GET(new Request('http://localhost/api/v1/playback?provider=dramabite&drama=11775&episode=1'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.streamUrl).toContain('cdn-video.miniepisode.media');
+  });
 });

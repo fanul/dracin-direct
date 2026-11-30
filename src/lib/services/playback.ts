@@ -87,14 +87,14 @@ export async function getPlaybackUrl(
   providerEpisodeId: string,
   requestId: string
 ): Promise<PlaybackResponse> {
+  if (providerSlug === 'dramabite') return getDramaBitePlayback(providerDramaId, providerEpisodeId);
+
   const limiter = getRateLimiter();
 
   const limitCheck = await limiter.checkBoth(providerSlug);
   if (!limitCheck.global.success || !limitCheck.provider.success) {
     throw new Error('RATE_LIMITED');
   }
-
-  if (providerSlug === 'dramabite') return getDramaBitePlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'dramabox') {
     return getDramaBoxPlayback(providerDramaId, providerEpisodeId);
   }
