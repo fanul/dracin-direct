@@ -40,8 +40,14 @@ export default function SimplePlayer() {
   const params = useParams();
   const router = useRouter();
   const provider = params.provider as string;
-  const dramaId = params.drama as string;
-  const episodeNo = parseInt(params.episode as string, 10);
+  const rawSegments = Array.isArray(params.segments) ? params.segments : [];
+  const dramaId = rawSegments.length >= 2
+    ? rawSegments.slice(0, -1).map((segment) => decodeURIComponent(segment)).join('/')
+    : decodeURIComponent((params.drama as string) || '');
+  const episodeNo = parseInt(
+    rawSegments.length >= 2 ? rawSegments[rawSegments.length - 1] : ((params.episode as string) || '1'),
+    10
+  );
 
   const playerElementRef = useRef<HTMLVideoElement | null>(null);
   const playerInstanceRef = useRef<Player | null>(null);
@@ -124,7 +130,8 @@ export default function SimplePlayer() {
         autoplay: true,
         controls: true,
         responsive: true,
-        fluid: true,
+        fluid: false,
+        fill: true,
         preload: 'auto',
         playsinline: true,
         controlBar: {
@@ -144,15 +151,25 @@ export default function SimplePlayer() {
       const nextEpisode = episodes[currentIndex + 1];
       if (nextEpisode && !nextEpisode.isLocked) {
         shouldAutoplayRef.current = true;
-        router.push(`/play/${provider}/${dramaId}/${nextEpisode.episodeNo}`);
+        router.push(`/play/${provider}/${encodeURIComponent(dramaId)}/${nextEpisode.episodeNo}`);
+      }
+    };
+
+    const handleError = () => {
+      const mediaError = player.error();
+      if (mediaError) {
+        setError(mediaError.message || 'Gagal memutar video. Coba muat ulang.');
       }
     };
 
     player.off('ended');
     player.on('ended', handleEnded);
+    player.off('error');
+    player.on('error', handleError);
 
     return () => {
       player.off('ended', handleEnded);
+      player.off('error', handleError);
     };
   }, [episodes, episodeNo, provider, dramaId, router, useNativeTextTracks]);
 
@@ -227,7 +244,7 @@ export default function SimplePlayer() {
   const handleEpisodeSelect = (selectedEpisodeNo: number) => {
     if (selectedEpisodeNo !== episodeNo) {
       shouldAutoplayRef.current = true;
-      router.push(`/play/${provider}/${dramaId}/${selectedEpisodeNo}`);
+      router.push(`/play/${provider}/${encodeURIComponent(dramaId)}/${selectedEpisodeNo}`);
     }
     setShowDrawer(false);
   };
@@ -236,7 +253,7 @@ export default function SimplePlayer() {
     <div className="fixed inset-0 bg-black flex flex-col">
       <div className="absolute top-0 left-0 right-0 z-50 p-4 bg-gradient-to-b from-black/70 to-transparent flex items-center justify-between">
         <button
-          onClick={() => router.push(`/dramas/${provider}:${dramaId}`)}
+          onClick={() => router.push(`/dramas/${encodeURIComponent(`${provider}:${dramaId}`)}`)}
           className="p-2 bg-black/50 rounded-full text-white hover:bg-black/70"
         >
           <ArrowLeft size={20} />
@@ -252,31 +269,35 @@ export default function SimplePlayer() {
         </button>
       </div>
 
-      <div className="flex-1 flex items-center justify-center">
+      <div className="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
         {loading && (
-          <div className="text-white text-center">
-            <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <p>Memuat video...</p>
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black text-white text-center">
+            <div>
+              <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+              <p>Memuat video...</p>
+            </div>
           </div>
         )}
 
         {error && (
-          <div className="text-white text-center p-6">
-            <p className="text-red-400 mb-4">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-6 py-2 bg-red-600 rounded-full hover:bg-red-700"
-            >
-              Coba Lagi
-            </button>
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black text-white text-center p-6">
+            <div>
+              <p className="text-red-400 mb-4">{error}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-6 py-2 bg-red-600 rounded-full hover:bg-red-700"
+              >
+                Coba Lagi
+              </button>
+            </div>
           </div>
         )}
 
-        <div className={`w-full h-full ${loading || error ? 'hidden' : 'block'}`}>
+        <div className={`w-full h-full ${loading || error ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
           <div data-vjs-player className="w-full h-full">
             <video
               ref={playerElementRef}
-              className="video-js vjs-big-play-centered w-full h-full max-h-screen"
+              className="video-js vjs-big-play-centered vjs-fill"
               playsInline
               controls
               crossOrigin="anonymous"

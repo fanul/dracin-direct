@@ -148,7 +148,7 @@ export default function DramaDetailPage() {
       <div className="flex items-center gap-3 p-4 border-b border-slate-900">
         {firstEpisode && (
           <Link
-            href={`/play/${drama.providerSlug}/${drama.providerDramaId}/${canContinue ? continueProgress.episodeNo : firstEpisode.episodeNo}`}
+            href={`/play/${drama.providerSlug}/${encodeURIComponent(drama.providerDramaId)}/${canContinue ? continueProgress.episodeNo : firstEpisode.episodeNo}`}
             className="flex-1 bg-red-600 hover:bg-red-700 py-3.5 rounded-2xl flex items-center justify-center gap-2 font-black text-white transition-colors"
           >
             <Play size={20} fill="white" />

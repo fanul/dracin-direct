@@ -2,16 +2,29 @@ import { Redis } from '@upstash/redis';
 import { getServerEnv, getRedisUrl, getUpstashCredentials } from '../config/env';
 
 export class CacheManager {
-  private redis: Redis;
+  private redis: Redis | null;
+  private memoryStore = new Map<string, { value: unknown; expiresAt: number }>();
 
-  constructor(redisUrl: string, redisToken: string) {
-    this.redis = new Redis({
-      url: redisUrl,
-      token: redisToken,
-    });
+  constructor(redisUrl?: string, redisToken?: string) {
+    this.redis =
+      redisUrl && redisToken
+        ? new Redis({
+            url: redisUrl,
+            token: redisToken,
+          })
+        : null;
   }
 
   async get<T>(key: string): Promise<T | null> {
+    if (!this.redis) {
+      const entry = this.memoryStore.get(key);
+      if (!entry) return null;
+      if (Date.now() > entry.expiresAt) {
+        this.memoryStore.delete(key);
+        return null;
+      }
+      return entry.value as T;
+    }
     try {
       const value = await this.redis.get(key);
       return value as T | null;
@@ -21,6 +34,13 @@ export class CacheManager {
   }
 
   async set<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+    if (!this.redis) {
+      this.memoryStore.set(key, {
+        value,
+        expiresAt: Date.now() + ttlSeconds * 1000,
+      });
+      return;
+    }
     try {
       await this.redis.set(key, value, { ex: ttlSeconds });
     } catch (error) {
@@ -29,6 +49,10 @@ export class CacheManager {
   }
 
   async delete(key: string): Promise<void> {
+    if (!this.redis) {
+      this.memoryStore.delete(key);
+      return;
+    }
     try {
       await this.redis.del(key);
     } catch (error) {
@@ -81,8 +105,23 @@ let cacheInstance: CacheManager | null = null;
  * - KV_REST_API_URL (or legacy UPSTASH_REDIS_REST_URL)
  * - KV_REST_API_TOKEN (or legacy UPSTASH_REDIS_REST_TOKEN)
  */
+function hasUpstashEnv(): boolean {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  return Boolean(url && token);
+}
+
+function shouldUseMemoryCacheFallback(): boolean {
+  if (hasUpstashEnv()) return false;
+  return process.env.DB_DRIVER?.toLowerCase() === 'nosql-vector' || process.env.NODE_ENV === 'development';
+}
+
 export function getCacheManager(): CacheManager {
   if (!cacheInstance) {
+    if (shouldUseMemoryCacheFallback()) {
+      cacheInstance = new CacheManager();
+      return cacheInstance;
+    }
     // This will throw with clear error messages if env vars are missing
     const credentials = getUpstashCredentials();
     cacheInstance = new CacheManager(credentials.url, credentials.token);

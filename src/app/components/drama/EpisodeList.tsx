@@ -32,7 +32,7 @@ export function EpisodeList({
                 return (
                     <Link
                         key={ep.episodeId}
-                        href={isLocked ? '#' : `/play/${providerSlug}/${providerDramaId}/${ep.episodeNo}`}
+                        href={isLocked ? '#' : `/play/${providerSlug}/${encodeURIComponent(providerDramaId)}/${ep.episodeNo}`}
                         className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-all ${isLocked
                                 ? 'bg-slate-900/40 border-slate-800/50 text-slate-500 cursor-not-allowed'
                                 : isWatched

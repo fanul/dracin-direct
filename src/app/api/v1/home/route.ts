@@ -13,16 +13,26 @@ import { logger, generateRequestId } from '@/lib/observability/logger';
 import { preflightEnvCheck, getLaunchModeConfig } from '@/lib/config/env';
 import { getCacheManager } from '@/lib/cache/redis';
 import { fetchHomeFromProviders, type AggregatedResult } from '@/lib/services/provider-aggregator';
-import { dramaBoxProvider, fetchDramaBoxCatalog, fetchDramaBoxLatest, fetchDramaBoxRecommended, fetchDramaBoxTrending, fetchShortMaxCatalog, fetchShortMaxRegular, shortMaxProvider } from '@/lib/providers/dramabox';
-import { fetchSansekaiCatalog, sansekaiProviderInfo, sansekaiProviders } from '@/lib/providers/sansekai-catalog';
 import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
 import { fetchStardustCatalog, stardustProvider } from '@/lib/providers/stardusttv';
 import { fetchFlickCatalog, flickProvider } from '@/lib/providers/flickreels';
 import { fetchStarShortCatalog, starShortProvider } from '@/lib/providers/starshort';
-import { fetchPlayletCatalog, playletProvider } from '@/lib/providers/playlet';
 import { createProviderHealthGate, getLatestProviderHealthReport } from '@/lib/homepage/quality';
 import { getLaunchCachePolicy } from '@/lib/providers/launch-cache-policy';
-import type { ApiResponse, HomeResponseData, NewReleaseGroup, ContinueWatchingItem, GenreData, DramaCard, ProviderInfo } from '@/lib/types';
+import type { ApiResponse, HomeResponseData, NewReleaseGroup, ContinueWatchingItem, GenreData, DramaCard, ProviderInfo, FeaturedDrama } from '@/lib/types';
+
+const PLAYABLE_HOME_PROVIDERS = new Set(['dramabite', 'stardusttv', 'flickreels', 'starshort']);
+
+function interleaveDramas(lists: DramaCard[][]): DramaCard[] {
+  const result: DramaCard[] = [];
+  const maxLen = Math.max(0, ...lists.map((list) => list.length));
+  for (let i = 0; i < maxLen; i += 1) {
+    for (const list of lists) {
+      if (list[i]) result.push(list[i]);
+    }
+  }
+  return result;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -59,8 +69,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     const cache = getCacheManager();
 
     const userCacheScope = userId || 'guest';
-    const freshCacheKey = `home:sections:v4:${userCacheScope}`;
-    const staleCacheKey = `home:sections:v4:stale:${userCacheScope}`;
+    const freshCacheKey = `home:sections:v5:${userCacheScope}`;
+    const staleCacheKey = `home:sections:v5:stale:${userCacheScope}`;
 
     // Fresh cache path
     const cached = await cache.get<HomeResponseData>(freshCacheKey);
@@ -199,69 +209,68 @@ async function buildHomeData(
     providerResultsPromise,
   ]);
 
-  const [dramaBoxDramas, shortMaxDramas, dramaBiteDramas, stardustDramas, flickDramas, starShortDramas, playletDramas, directRecommended, directTrending, directLatest, directShortMax] = await Promise.all([
-    fetchDramaBoxCatalog(1).catch(() => []),
-    fetchShortMaxCatalog(1).catch(() => []),
+  const [dramaBiteDramas, stardustDramas, flickDramas, starShortDramas] = await Promise.all([
     fetchDramaBiteCatalog().catch(() => []),
     fetchStardustCatalog().catch(() => []),
     fetchFlickCatalog().catch(() => []),
     fetchStarShortCatalog().catch(() => []),
-    fetchPlayletCatalog().catch(() => []),
-    fetchDramaBoxRecommended(1).catch(() => []),
-    fetchDramaBoxTrending(1).catch(() => []),
-    fetchDramaBoxLatest(1).catch(() => []),
-    fetchShortMaxRegular(1).catch(() => []),
   ]);
-  providerResults.push(
-    { provider: 'dramabox', providerName: 'DramaBox', dramas: dramaBoxDramas, success: dramaBoxDramas.length > 0, latencyMs: 0 },
-    { provider: 'shortmax', providerName: 'ShortMax', dramas: shortMaxDramas, success: shortMaxDramas.length > 0, latencyMs: 0 },
+
+  const playableProviderResults: AggregatedResult[] = [
     { provider: 'dramabite', providerName: 'DramaBite', dramas: dramaBiteDramas, success: dramaBiteDramas.length > 0, latencyMs: 0 },
     { provider: 'stardusttv', providerName: 'StardustTV', dramas: stardustDramas, success: stardustDramas.length > 0, latencyMs: 0 },
     { provider: 'flickreels', providerName: 'FlickReels', dramas: flickDramas, success: flickDramas.length > 0, latencyMs: 0 },
     { provider: 'starshort', providerName: 'StarShort', dramas: starShortDramas, success: starShortDramas.length > 0, latencyMs: 0 },
-    { provider: 'playlet', providerName: 'Playlet', dramas: playletDramas, success: playletDramas.length > 0, latencyMs: 0 },
-  );
+  ];
 
-  const sansekaiCatalogs: Array<{ provider: (typeof sansekaiProviders)[number]; dramas: DramaCard[] }> = optionalBackendsAvailable ? await Promise.all(sansekaiProviders.map(async (provider) => {
-    const cache = getCacheManager();
-    const key = `sansekai:catalog:v1:${provider.slug}`;
-    const cached = await cache.get<DramaCard[]>(key);
-    if (cached?.length) return { provider, dramas: cached };
-    try {
-      const dramas = await fetchSansekaiCatalog(provider);
-      if (dramas.length) await cache.set(key, dramas, 6 * 60 * 60);
-      return { provider, dramas };
-    } catch {
-      return { provider, dramas: [] };
-    }
-  })) : [];
-  for (const item of sansekaiCatalogs) {
-    if (!item.dramas.length) continue;
-    const replacement = { provider: item.provider.slug, providerName: item.provider.name, dramas: item.dramas, success: true, latencyMs: 0 };
-    const index = providerResults.findIndex((result) => result.provider === item.provider.slug);
-    if (index >= 0) providerResults[index] = replacement;
-    else providerResults.push(replacement);
-  }
+  // Keep only verified playable providers from any aggregated/DB results
+  const filteredProviderResults = [
+    ...providerResults.filter((result) => PLAYABLE_HOME_PROVIDERS.has(result.provider)),
+    ...playableProviderResults,
+  ];
 
   // Build provider sections from fetched data
-  const dynamicProviderSections = buildProviderSectionsFromResults(providerResults);
+  const dynamicProviderSections = buildProviderSectionsFromResults(filteredProviderResults);
+
+  const interleavedPlayable = interleaveDramas([
+    dramaBiteDramas,
+    stardustDramas,
+    flickDramas,
+    starShortDramas,
+  ]);
+
+  // Filter DB sections to playable providers only
+  const playableFeaturedDb = featured.filter((drama) => PLAYABLE_HOME_PROVIDERS.has(drama.providerSlug));
+  const playableForYouDb = forYou.filter((drama) => PLAYABLE_HOME_PROVIDERS.has(drama.providerSlug));
+  const playableTrendingDb = trending.filter((drama) => PLAYABLE_HOME_PROVIDERS.has(drama.providerSlug));
+  const playableNewReleasesDb = newReleasesData.filter((drama) => PLAYABLE_HOME_PROVIDERS.has(drama.provider_slug));
 
   // Group new releases by time period
-  const newReleases = groupNewReleases(newReleasesData);
-  if (directLatest.length > 0) newReleases.unshift({ period: 'today', label: 'Terbaru DramaBox', dramas: directLatest });
+  const newReleases = groupNewReleases(playableNewReleasesDb);
+  if (newReleases.length === 0 && interleavedPlayable.length > 0) {
+    newReleases.push({
+      period: 'today',
+      label: 'Terbaru',
+      dramas: interleavedPlayable.slice(0, 12),
+    });
+  }
 
   // Merge static and dynamic provider sections with deduplication
   // Prefer dynamic sections (from API) over static sections (from DB)
   const sectionMap = new Map<string, typeof providerSections[0]>();
 
-  // Add static sections first
+  // Add static sections first (playable only)
   for (const section of providerSections) {
-    sectionMap.set(section.provider.slug, section);
+    if (PLAYABLE_HOME_PROVIDERS.has(section.provider.slug)) {
+      sectionMap.set(section.provider.slug, section);
+    }
   }
 
   // Add dynamic sections (will override static if same provider)
   for (const section of dynamicProviderSections) {
-    sectionMap.set(section.provider.slug, section);
+    if (PLAYABLE_HOME_PROVIDERS.has(section.provider.slug)) {
+      sectionMap.set(section.provider.slug, section);
+    }
   }
 
   const mergedProviderSections = Array.from(sectionMap.values());
@@ -270,38 +279,39 @@ async function buildHomeData(
   const allProviders = await getActiveProviders().catch(() => []);
 
   // Map to ProviderInfo type
-  const providersInfo: ProviderInfo[] = allProviders.map(p => ({
-    slug: p.slug,
-    name: p.name,
-    contentCount: p.dramaCount,
-    isNew: false,
-  }));
+  const providersInfo: ProviderInfo[] = allProviders
+    .filter((p) => PLAYABLE_HOME_PROVIDERS.has(p.slug))
+    .map((p) => ({
+      slug: p.slug,
+      name: p.name,
+      contentCount: p.dramaCount,
+      isNew: false,
+    }));
   for (const provider of [
-    { ...dramaBoxProvider, dramaCount: dramaBoxDramas.length },
-    { ...shortMaxProvider, dramaCount: shortMaxDramas.length },
     { ...dramaBiteProvider, dramaCount: dramaBiteDramas.length },
     { ...stardustProvider, dramaCount: stardustDramas.length },
     { ...flickProvider, dramaCount: flickDramas.length },
     { ...starShortProvider, dramaCount: starShortDramas.length },
-    { ...playletProvider, dramaCount: playletDramas.length },
   ]) {
-    if (!providersInfo.some((item) => item.slug === provider.slug)) {
+    const existing = providersInfo.find((item) => item.slug === provider.slug);
+    if (existing) {
+      existing.contentCount = Math.max(existing.contentCount, provider.dramaCount);
+    } else {
       providersInfo.push({ slug: provider.slug, name: provider.name, contentCount: provider.dramaCount, isNew: true });
     }
   }
-  for (const item of sansekaiCatalogs) {
-    if (!item.dramas.length) continue;
-    const info = sansekaiProviderInfo(item.provider, item.dramas.length);
-    const existing = providersInfo.find((provider) => provider.slug === info.slug);
-    if (existing) Object.assign(existing, info);
-    else providersInfo.push(info);
-  }
-  // Only advertise providers whose current catalog IDs pass detail → episodes → playback.
-  const playableProviders = new Set(['dramabox', 'shortmax', 'pinedrama', 'dramabite', 'stardusttv', 'flickreels', 'starshort', 'playlet']);
-  const activeSlugs = new Set(providerResults.filter((result) => result.dramas.length > 0 && playableProviders.has(result.provider)).map((result) => result.provider));
-  const visibleProviders = providersInfo.filter((provider) => playableProviders.has(provider.slug) && (provider.contentCount > 0 || activeSlugs.has(provider.slug)));
 
-  // Ensure every active provider appears on homepage sections
+  // Only advertise providers verified end-to-end (catalog -> playback -> playable stream)
+  const activeSlugs = new Set(
+    filteredProviderResults
+      .filter((result) => result.dramas.length > 0 && PLAYABLE_HOME_PROVIDERS.has(result.provider))
+      .map((result) => result.provider)
+  );
+  const visibleProviders = providersInfo.filter(
+    (provider) => PLAYABLE_HOME_PROVIDERS.has(provider.slug) && (provider.contentCount > 0 || activeSlugs.has(provider.slug))
+  );
+
+  // Ensure every active playable provider appears on homepage sections
   const mergedSectionMap = new Map(
     mergedProviderSections.map((section) => [section.provider.slug, section])
   );
@@ -329,11 +339,28 @@ async function buildHomeData(
     };
   });
 
+  const resolvedFeatured: FeaturedDrama[] =
+    playableFeaturedDb.length > 0
+      ? playableFeaturedDb
+      : interleavedPlayable.slice(0, 5).map((drama) => ({
+          ...drama,
+          synopsis: '',
+          isNew: true,
+        }));
+
+  const resolvedForYou =
+    playableForYouDb.length > 0 ? playableForYouDb : interleavedPlayable.slice(0, 12);
+
+  const resolvedTrending =
+    playableTrendingDb.length > 0
+      ? playableTrendingDb
+      : interleavedPlayable.slice(0, 12).map((drama, index) => ({ ...drama, rank: index + 1 }));
+
   return {
-    featured,
+    featured: resolvedFeatured,
     continueWatching,
-    forYou: forYou.length > 0 ? forYou : directRecommended,
-    trending: trending.length > 0 ? trending : [...directTrending, ...directShortMax].slice(0, 20).map((drama, index) => ({ ...drama, rank: index + 1 })),
+    forYou: resolvedForYou,
+    trending: resolvedTrending,
     newReleases,
     providerSections: completeProviderSections,
     genres,

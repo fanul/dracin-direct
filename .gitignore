@@ -48,6 +48,7 @@ next-env.d.ts
 # Database
 *.db
 *.sqlite
+.data/
 
 # Cache
 .cache/

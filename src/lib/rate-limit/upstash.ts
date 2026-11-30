@@ -77,6 +77,24 @@ export interface CombinedRateLimitResult {
   provider: RateLimitResult;
 }
 
+function shouldBypassRateLimitLocally(): boolean {
+  const hasUpstash = Boolean(
+    (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL) &&
+      (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)
+  );
+  if (hasUpstash) return false;
+  return process.env.DB_DRIVER?.toLowerCase() === 'nosql-vector' || process.env.NODE_ENV === 'development';
+}
+
+function localAllowResult(limit: number): RateLimitResult {
+  return {
+    success: true,
+    limit,
+    remaining: limit,
+    reset: new Date(Date.now() + 60_000),
+  };
+}
+
 /**
  * Check both global and per-provider rate limits
  */
@@ -84,6 +102,14 @@ export async function checkBothLimits(
   providerSlug: string,
   identifier: string = 'global'
 ): Promise<CombinedRateLimitResult> {
+  if (shouldBypassRateLimitLocally()) {
+    const { globalRpm, providerRpm } = getRateLimits();
+    return {
+      global: localAllowResult(globalRpm),
+      provider: localAllowResult(providerRpm),
+    };
+  }
+
   const [globalResult, providerResult] = await Promise.all([
     getGlobalLimiter().limit(identifier),
     getProviderLimiter().limit(`${providerSlug}:${identifier}`),
@@ -112,6 +138,9 @@ export function getRateLimiter() {
   return {
     checkBoth: checkBothLimits,
     checkGlobal: async (identifier: string = 'global'): Promise<RateLimitResult> => {
+      if (shouldBypassRateLimitLocally()) {
+        return localAllowResult(getRateLimits().globalRpm);
+      }
       const result = await getGlobalLimiter().limit(identifier);
       return {
         success: result.success,
@@ -121,6 +150,9 @@ export function getRateLimiter() {
       };
     },
     checkProvider: async (providerSlug: string, identifier: string = 'global'): Promise<RateLimitResult> => {
+      if (shouldBypassRateLimitLocally()) {
+        return localAllowResult(getRateLimits().providerRpm);
+      }
       const result = await getProviderLimiter().limit(`${providerSlug}:${identifier}`);
       return {
         success: result.success,

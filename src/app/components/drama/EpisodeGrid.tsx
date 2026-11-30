@@ -32,7 +32,7 @@ export function EpisodeGrid({
                 return (
                     <Link
                         key={ep.episodeId}
-                        href={isLocked ? '#' : `/play/${providerSlug}/${providerDramaId}/${ep.episodeNo}`}
+                        href={isLocked ? '#' : `/play/${providerSlug}/${encodeURIComponent(providerDramaId)}/${ep.episodeNo}`}
                         className={`aspect-square flex flex-col items-center justify-center rounded-xl border transition-all ${isLocked
                                 ? 'bg-slate-900/40 border-slate-800/50 text-slate-500 cursor-not-allowed'
                                 : isWatched

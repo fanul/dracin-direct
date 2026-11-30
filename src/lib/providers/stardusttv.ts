@@ -71,7 +71,7 @@ export async function fetchStardustDetail(value: string): Promise<DramaDetail> {
 
 export async function fetchStardustEpisodes(value: string): Promise<EpisodeItem[]> {
   const { episodes } = episodePayload(await html(splitProviderId(value)));
-  return episodes.map((episode, index) => ({ episodeId: `stardusttv:${value}:${index + 1}`, providerEpisodeId: String(index + 1), chapterId: String(index + 1), episodeNo: index + 1, title: episode.name || `Episode ${index + 1}`, durationMs: 0, isLocked: false }));
+  return episodes.map((episode, index) => ({ episodeId: `stardusttv:${value}:${index + 1}`, providerEpisodeId: String(index + 1), chapterId: String(index + 1), episodeNo: index + 1, title: episode.name || `Episode ${index + 1}`, durationMs: 0, isLocked: !episode.filepath }));
 }
 
 export async function getStardustPlayback(value: string, episodeId: string): Promise<PlaybackResponse> {
