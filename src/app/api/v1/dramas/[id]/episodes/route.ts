@@ -13,6 +13,7 @@ import { fetchDramaBiteEpisodes } from '@/lib/providers/dramabite';
 import { fetchStardustEpisodes } from '@/lib/providers/stardusttv';
 import { fetchFlickEpisodes } from '@/lib/providers/flickreels';
 import { fetchStarShortEpisodes } from '@/lib/providers/starshort';
+import { fetchPlayletEpisodes } from '@/lib/providers/playlet';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('playlet:')) {
+      const episodes = await fetchPlayletEpisodes(normalizedId.slice('playlet:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
     if (normalizedId.startsWith('starshort:')) {
       const episodes = await fetchStarShortEpisodes(normalizedId.slice('starshort:'.length));
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);

@@ -12,6 +12,7 @@ import { fetchDramaBiteDetail } from '@/lib/providers/dramabite';
 import { fetchStardustDetail } from '@/lib/providers/stardusttv';
 import { fetchFlickDetail } from '@/lib/providers/flickreels';
 import { fetchStarShortDetail } from '@/lib/providers/starshort';
+import { fetchPlayletDetail } from '@/lib/providers/playlet';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -54,6 +55,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('playlet:')) {
+      const drama = await fetchPlayletDetail(normalizedId.slice('playlet:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
     if (normalizedId.startsWith('starshort:')) {
       const drama = await fetchStarShortDetail(normalizedId.slice('starshort:'.length));
       return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
