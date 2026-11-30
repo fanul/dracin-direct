@@ -13,7 +13,7 @@ describe('FlickReels direct SSR provider', () => {
       .mockResolvedValueOnce(response(nuxt({ 'home-playletList': [{ playlet_list: [item, item] }] })))
       .mockResolvedValueOnce(response(nuxt({ 'episodesList-10867-1': { kind: 'found', data: { data: chapters, playlet_info: { ...item, tag_name: [{ name: 'Romance' }] } } } })))
       .mockResolvedValueOnce(response(nuxt({ 'episodesList-10867-1': { kind: 'found', data: { data: chapters, playlet_info: item } } })))
-      .mockResolvedValueOnce(response(nuxt({ 'chapters-list-10867': { kind: 'found', data: { ...item, list: chapters } } }))));
+      .mockResolvedValueOnce(response(nuxt({ 'chapters-list-10867': { kind: 'found', data: { ...item, ...chapters[1] } } }))));
     expect(await fetchFlickCatalog()).toEqual([expect.objectContaining({ providerDramaId: '10867:his-private-patient', title: item.title })]);
     expect(await fetchFlickDetail('10867:his-private-patient')).toMatchObject({ episodeCount: 2, synopsis: 'Synopsis', genres: ['Romance'] });
     expect(await fetchFlickEpisodes('10867:his-private-patient')).toEqual([expect.objectContaining({ episodeNo: 1, durationMs: 10000 }), expect.objectContaining({ episodeNo: 2 })]);
@@ -23,7 +23,7 @@ describe('FlickReels direct SSR provider', () => {
 
   it('serves playback before optional DB, cache, download, or rate-limit backends', async () => {
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(response(nuxt({ 'chapters-list-10867': { kind: 'found', data: { ...item, list: chapters } } })))
+      .mockResolvedValueOnce(response(nuxt({ 'chapters-list-10867': { kind: 'found', data: { ...item, ...chapters[0] } } })))
       .mockResolvedValueOnce(new Response('#EXTM3U\n#EXTINF:1\nsegment.ts')));
     const { GET } = await import('@/app/api/v1/playback/route');
     const res = await GET(new Request('http://localhost/api/v1/playback?provider=flickreels&drama=10867%3Ahis-private-patient&episode=1'));

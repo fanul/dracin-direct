@@ -43,8 +43,9 @@ export async function fetchFlickEpisodes(value: string): Promise<EpisodeItem[]> 
   return chapters(drama).map((episode, index) => ({ episodeId: `flickreels:${value}:${index + 1}`, providerEpisodeId: String(index + 1), chapterId: episode.chapter_id, episodeNo: index + 1, title: episode.chapter_title || `Episode ${index + 1}`, durationMs: Number(episode.duration || 0) * 1000, isLocked: episode.is_lock === true }));
 }
 export async function getFlickPlayback(value: string, episodeId: string): Promise<PlaybackResponse> {
-  const drama = await playback(value, episodeId); const episode = chapters(drama)[Number(episodeId) - 1];
-  if (!episode?.hls_url) throw new Error('FlickReels playback unavailable');
-  return { streamUrl: episode.hls_url, mimeType: 'application/vnd.apple.mpegurl', expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() };
+  const drama = await playback(value, episodeId); const episode = drama as Playlet & Chapter;
+  const streamUrl = episode.hls_url || chapters(drama)[Number(episodeId) - 1]?.hls_url;
+  if (!streamUrl) throw new Error('FlickReels playback unavailable');
+  return { streamUrl, mimeType: 'application/vnd.apple.mpegurl', expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() };
 }
 export const flickProvider = { id: 'flickreels', slug: 'flickreels', name: 'FlickReels', status: 'active' as const, websiteUrl: BASE, description: 'FlickReels', rating: 0, dramaCount: 0, episodeCount: 0, logoUrl: undefined };
