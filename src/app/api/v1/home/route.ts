@@ -12,6 +12,7 @@ import { getSupabaseClient } from '@/lib/db/client';
 import { logger, generateRequestId } from '@/lib/observability/logger';
 import { preflightEnvCheck, getLaunchModeConfig } from '@/lib/config/env';
 import { getCacheManager } from '@/lib/cache/redis';
+import { getOrFetchCatalogCache } from '@/lib/cache/catalog-cache';
 import { fetchHomeFromProviders, type AggregatedResult } from '@/lib/services/provider-aggregator';
 import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
 import { fetchStardustCatalog, stardustProvider } from '@/lib/providers/stardusttv';
@@ -75,80 +76,40 @@ export async function GET(request: Request): Promise<NextResponse> {
   });
 
   try {
-    if (!envCheck.success) {
-      const homeData = await buildHomeData(requestId, userId, false);
-      return NextResponse.json({ data: homeData, meta: { requestId, timestamp: new Date().toISOString(), cache: 'miss' }, error: null } satisfies ApiResponse<HomeResponseData>);
-    }
-    const cache = getCacheManager();
-
+    const forceRefresh = new URL(request.url).searchParams.get('refresh') === '1';
     const userCacheScope = userId || 'guest';
-    const freshCacheKey = `home:sections:v7:${userCacheScope}`;
-    const staleCacheKey = `home:sections:v7:stale:${userCacheScope}`;
 
-    // Fresh cache path
-    const cached = await cache.get<HomeResponseData>(freshCacheKey);
-    if (cached) {
-      const response: ApiResponse<HomeResponseData> = {
-        data: cached,
-        meta: {
-          requestId,
-          timestamp: new Date().toISOString(),
-          cache: 'hit',
-        },
+    if (!envCheck.success) {
+      const { data: homeData, cache: cacheState } = await getOrFetchCatalogCache(
+        `home:v7:${userCacheScope}`,
+        () => buildHomeData(requestId, userId, false),
+        { forceRefresh }
+      );
+      return NextResponse.json({
+        data: homeData,
+        meta: { requestId, timestamp: new Date().toISOString(), cache: cacheState },
         error: null,
-      };
-      return NextResponse.json(response);
+      } satisfies ApiResponse<HomeResponseData>);
     }
 
-    // Stale fallback to keep latency low while serving acceptable data
-    const staleCached = await cache.get<HomeResponseData>(staleCacheKey);
-
-    let homeData: HomeResponseData;
-    let cacheState: 'hit' | 'miss';
-
-    try {
-      homeData = await buildHomeData(requestId, userId);
-      cacheState = 'miss';
-
-      await Promise.all([
-        cache.set(freshCacheKey, homeData, CACHE_TTL.HOME_SNAPSHOT),
-        cache.set(staleCacheKey, homeData, CACHE_TTL.HOME_STALE),
-      ]);
-    } catch (error) {
-      if (!staleCached) {
-        throw error;
-      }
-
-      logger.warn('home_served_stale', {
-        requestId,
-        userId: userCacheScope,
-        reason: error instanceof Error ? error.message : 'Unknown error',
-      });
-
-      homeData = staleCached;
-      cacheState = 'hit';
-
-      // keep stale cache warm for the fallback path
-      await cache.set(staleCacheKey, staleCached, CACHE_TTL.HOME_STALE);
-    }
-
-    const response: ApiResponse<HomeResponseData> = {
-      data: homeData,
-      meta: {
-        requestId,
-        timestamp: new Date().toISOString(),
-        cache: cacheState,
-      },
-      error: null,
-    };
+    const diskResult = await getOrFetchCatalogCache(
+      `home:v7:${userCacheScope}`,
+      () => buildHomeData(requestId, userId),
+      { forceRefresh }
+    );
 
     logger.info('home_fetched', {
       requestId,
       latencyMs: Date.now() - startTime,
       userId: userId || 'guest',
+      cache: diskResult.cache,
     });
 
-    return NextResponse.json(response);
+    return NextResponse.json({
+      data: diskResult.data,
+      meta: { requestId, timestamp: new Date().toISOString(), cache: diskResult.cache },
+      error: null,
+    } satisfies ApiResponse<HomeResponseData>);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     const errorStack = error instanceof Error ? error.stack : undefined;

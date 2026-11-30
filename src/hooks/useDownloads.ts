@@ -19,6 +19,30 @@ let cachedJobs: DownloadJobSummary[] = [];
 const listeners = new Set<Listener>();
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let inflight: Promise<void> | null = null;
+let hasFetchedOnce = false;
+
+function hasActiveJobs(jobs: DownloadJobSummary[]): boolean {
+  return jobs.some((job) => job.status === 'queued' || job.status === 'downloading');
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function syncPolling() {
+  if (listeners.size === 0 || !hasActiveJobs(cachedJobs)) {
+    stopPolling();
+    return;
+  }
+  if (!pollTimer) {
+    pollTimer = setInterval(() => {
+      void refreshDownloadsState();
+    }, 3000);
+  }
+}
 
 function notify() {
   for (const listener of listeners) {
@@ -34,7 +58,9 @@ export async function refreshDownloadsState(): Promise<void> {
       const json = (await res.json()) as { jobs?: DownloadJobSummary[] };
       if (Array.isArray(json.jobs)) {
         cachedJobs = json.jobs;
+        hasFetchedOnce = true;
         notify();
+        syncPolling();
       }
     })
     .catch(() => {
@@ -50,18 +76,16 @@ function subscribe(listener: Listener): () => void {
   listeners.add(listener);
   listener(cachedJobs);
 
-  if (listeners.size === 1) {
+  if (!hasFetchedOnce) {
     void refreshDownloadsState();
-    pollTimer = setInterval(() => {
-      void refreshDownloadsState();
-    }, 3000);
+  } else {
+    syncPolling();
   }
 
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && pollTimer) {
-      clearInterval(pollTimer);
-      pollTimer = null;
+    if (listeners.size === 0) {
+      stopPolling();
     }
   };
 }
@@ -103,6 +127,7 @@ export function useDramaDownloadStatus(provider: string, dramaId: string) {
     totalJobs: seriesJobs.length,
     isDownloading,
     isDownloaded,
+    jobs: seriesJobs,
   };
 }
 

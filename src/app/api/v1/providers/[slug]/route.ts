@@ -3,6 +3,7 @@ import { createCaptainClient } from '@/lib/http/captain-client';
 import { providerCatalog } from '@/lib/providers/catalog';
 import { getAdapter } from '@/lib/providers/adapters';
 import { getCacheManager } from '@/lib/cache/redis';
+import { getOrFetchCatalogCache } from '@/lib/cache/catalog-cache';
 import { getProviderBySlug, getDramasByProvider, getProviderGenres, assessProviderCatalogCompleteness } from '@/lib/db/providers-db';
 import { dedupeNetshortVariantsByTitle, pickPreferredNetshortVariant } from '@/lib/providers/netshort';
 import { logger, generateRequestId } from '@/lib/observability/logger';
@@ -271,28 +272,37 @@ export async function GET(
         }
 
         if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || slug === 'starshort' || slug === 'playlet' || slug === 'dramawave' || slug === 'moboreels' || slug === 'reelshort' || slug === 'goodshort' || sansekaiProvider) {
-            const catalog = slug === 'dramabox' ? await fetchDramaBoxCatalog(page)
-                : slug === 'shortmax' ? await fetchShortMaxCatalog(page)
-                : slug === 'dramabite' ? await fetchDramaBiteCatalog()
-                : slug === 'stardusttv' ? await fetchStardustCatalog()
-                : slug === 'flickreels' ? await fetchFlickCatalog()
-                : slug === 'starshort' ? await fetchStarShortCatalog()
-                : slug === 'playlet' ? await fetchPlayletCatalog()
-                : slug === 'dramawave' ? await fetchDramaWaveCatalog({ maxPages: Math.min(100, Math.max(3, page + 2)) })
-                : slug === 'moboreels' ? await fetchMoboReelsCatalog({ maxPages: Math.min(100, Math.max(3, page + 2)) })
-                : slug === 'reelshort' ? await fetchReelShortCatalog()
-                : slug === 'goodshort' ? await fetchGoodShortCatalog({ pageSize: 100, maxPages: Math.max(2, Math.ceil((page * limit) / 100) + 1) })
-                : await fetchSansekaiCatalog(sansekaiProvider!);
-            const filtered = applyGenreFilter(catalog, genre);
-            const isServerPaginated = slug === 'dramabox' || slug === 'shortmax';
-            const offset = isServerPaginated ? 0 : Math.max(0, (page - 1) * limit);
-            const dramas = filtered.slice(offset, offset + limit);
-            const genres = [...new Set(filtered.flatMap((drama) => drama.tags))];
-            const total = filtered.length;
-            const hasMore = isServerPaginated ? dramas.length === limit : offset + dramas.length < total;
+            const forceRefresh = searchParams.get('refresh') === '1';
+            const cacheKey = `provider:v1:${slug}:p${page}:l${limit}:g${genre || 'all'}`;
+            const { data: providerPayload, cache: cacheState } = await getOrFetchCatalogCache(
+                cacheKey,
+                async () => {
+                    const catalog = slug === 'dramabox' ? await fetchDramaBoxCatalog(page)
+                        : slug === 'shortmax' ? await fetchShortMaxCatalog(page)
+                        : slug === 'dramabite' ? await fetchDramaBiteCatalog()
+                        : slug === 'stardusttv' ? await fetchStardustCatalog()
+                        : slug === 'flickreels' ? await fetchFlickCatalog()
+                        : slug === 'starshort' ? await fetchStarShortCatalog()
+                        : slug === 'playlet' ? await fetchPlayletCatalog()
+                        : slug === 'dramawave' ? await fetchDramaWaveCatalog({ maxPages: Math.min(100, Math.max(3, page + 2)) })
+                        : slug === 'moboreels' ? await fetchMoboReelsCatalog({ maxPages: Math.min(100, Math.max(3, page + 2)) })
+                        : slug === 'reelshort' ? await fetchReelShortCatalog()
+                        : slug === 'goodshort' ? await fetchGoodShortCatalog({ pageSize: 100, maxPages: Math.max(2, Math.ceil((page * limit) / 100) + 1) })
+                        : await fetchSansekaiCatalog(sansekaiProvider!);
+                    const filtered = applyGenreFilter(catalog, genre);
+                    const isServerPaginated = slug === 'dramabox' || slug === 'shortmax';
+                    const offset = isServerPaginated ? 0 : Math.max(0, (page - 1) * limit);
+                    const dramas = filtered.slice(offset, offset + limit);
+                    const genres = [...new Set(filtered.flatMap((drama) => drama.tags))];
+                    const total = filtered.length;
+                    const hasMore = isServerPaginated ? dramas.length === limit : offset + dramas.length < total;
+                    return { provider: { ...provider, dramaCount: total }, dramas, genres, pagination: { page, limit, total, hasMore } } satisfies ProviderResponse;
+                },
+                { forceRefresh }
+            );
             return NextResponse.json({
-                data: { provider: { ...provider, dramaCount: total }, dramas, genres, pagination: { page, limit, total, hasMore } },
-                meta: { requestId, timestamp: new Date().toISOString() },
+                data: providerPayload,
+                meta: { requestId, timestamp: new Date().toISOString(), cache: cacheState },
                 error: null,
             } satisfies ApiResponse<ProviderResponse>);
         }

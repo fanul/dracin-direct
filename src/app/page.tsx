@@ -14,6 +14,7 @@ import {
   GenreGridSection,
   ProviderSections,
 } from '@/app/components/home';
+import { CacheSettingsButton } from '@/app/components/home/CacheSettingsButton';
 
 // Loading State Component
 function HomeLoadingState() {
@@ -84,7 +85,8 @@ export default function HomePage() {
           </div>
           <span className="text-lg font-black tracking-tighter">dracinhub</span>
         </div>
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-3">
+          <CacheSettingsButton onCacheCleared={() => void refetch()} />
           <Link href="/search" className="text-slate-400 hover:text-white transition-colors">
             <Search size={20} />
           </Link>

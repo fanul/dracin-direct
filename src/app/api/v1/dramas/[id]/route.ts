@@ -17,6 +17,7 @@ import { fetchDramaWaveDetail } from '@/lib/providers/dramawave';
 import { fetchMoboReelsDetail } from '@/lib/providers/moboreels';
 import { fetchReelShortDetail } from '@/lib/providers/reelshort';
 import { fetchGoodShortDetail } from '@/lib/providers/goodshort';
+import { getOrFetchCatalogCache } from '@/lib/cache/catalog-cache';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -68,28 +69,28 @@ export async function GET(
       return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('stardusttv:')) {
-      const drama = await fetchStardustDetail(normalizedId.slice('stardusttv:'.length));
-      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchStardustDetail(normalizedId.slice('stardusttv:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('dramawave:')) {
-      const drama = await fetchDramaWaveDetail(normalizedId.slice('dramawave:'.length));
-      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchDramaWaveDetail(normalizedId.slice('dramawave:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('moboreels:')) {
-      const drama = await fetchMoboReelsDetail(normalizedId.slice('moboreels:'.length));
-      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchMoboReelsDetail(normalizedId.slice('moboreels:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('reelshort:') && !/^\d+$/.test(normalizedId.slice('reelshort:'.length))) {
-      const drama = await fetchReelShortDetail(normalizedId.slice('reelshort:'.length));
-      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchReelShortDetail(normalizedId.slice('reelshort:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('goodshort:') && !/^\d+$/.test(normalizedId.slice('goodshort:'.length))) {
-      const drama = await fetchGoodShortDetail(normalizedId.slice('goodshort:'.length));
-      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchGoodShortDetail(normalizedId.slice('goodshort:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('dramabite:')) {
-      const drama = await fetchDramaBiteDetail(normalizedId.slice('dramabite:'.length));
-      if (drama) return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchDramaBiteDetail(normalizedId.slice('dramabite:'.length)));
+      if (drama) return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('dramabox:')) {
       const drama = await fetchDramaBoxDetail(normalizedId.slice('dramabox:'.length));
