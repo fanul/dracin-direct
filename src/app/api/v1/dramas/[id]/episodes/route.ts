@@ -18,6 +18,7 @@ import { fetchDramaWaveEpisodes } from '@/lib/providers/dramawave';
 import { fetchMoboReelsEpisodes } from '@/lib/providers/moboreels';
 import { fetchReelShortEpisodes } from '@/lib/providers/reelshort';
 import { fetchGoodShortEpisodes } from '@/lib/providers/goodshort';
+import { fetchMeloloEpisodes } from '@/lib/providers/melolo';
 import { getOrFetchCatalogCache } from '@/lib/cache/catalog-cache';
 
 export const dynamic = 'force-dynamic';
@@ -87,6 +88,10 @@ export async function GET(
     }
     if (normalizedId.startsWith('goodshort:') && !/^\d+$/.test(normalizedId.slice('goodshort:'.length))) {
       const { data: episodes, cache } = await getOrFetchCatalogCache(`drama:episodes:${normalizedId}`, () => fetchGoodShortEpisodes(normalizedId.slice('goodshort:'.length)));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), cache, pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('melolo:') && !/^\d+$/.test(normalizedId.slice('melolo:'.length))) {
+      const { data: episodes, cache } = await getOrFetchCatalogCache(`drama:episodes:${normalizedId}`, () => fetchMeloloEpisodes(normalizedId.slice('melolo:'.length)));
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), cache, pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
     }
     if (normalizedId.startsWith('dramabox:') || normalizedId.startsWith('shortmax:')) {

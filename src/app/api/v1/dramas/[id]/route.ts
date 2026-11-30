@@ -17,6 +17,7 @@ import { fetchDramaWaveDetail } from '@/lib/providers/dramawave';
 import { fetchMoboReelsDetail } from '@/lib/providers/moboreels';
 import { fetchReelShortDetail } from '@/lib/providers/reelshort';
 import { fetchGoodShortDetail } from '@/lib/providers/goodshort';
+import { fetchMeloloDetail } from '@/lib/providers/melolo';
 import { getOrFetchCatalogCache } from '@/lib/cache/catalog-cache';
 
 export interface DramaDetailResponse {
@@ -86,6 +87,10 @@ export async function GET(
     }
     if (normalizedId.startsWith('goodshort:') && !/^\d+$/.test(normalizedId.slice('goodshort:'.length))) {
       const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchGoodShortDetail(normalizedId.slice('goodshort:'.length)));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('melolo:') && !/^\d+$/.test(normalizedId.slice('melolo:'.length))) {
+      const { data: drama, cache } = await getOrFetchCatalogCache(`drama:detail:${normalizedId}`, () => fetchMeloloDetail(normalizedId.slice('melolo:'.length)));
       return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString(), cache }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('dramabite:')) {

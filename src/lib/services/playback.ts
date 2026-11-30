@@ -16,6 +16,7 @@ import { getDramaWavePlayback } from '../providers/dramawave';
 import { getMoboReelsPlayback } from '../providers/moboreels';
 import { getReelShortPlayback } from '../providers/reelshort';
 import { getGoodShortPlayback } from '../providers/goodshort';
+import { getMeloloPlayback } from '../providers/melolo';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -104,6 +105,7 @@ export async function getPlaybackUrl(
   if (providerSlug === 'moboreels') return getMoboReelsPlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'reelshort' && !/^\d+$/.test(providerDramaId)) return getReelShortPlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'goodshort' && !/^\d+$/.test(providerDramaId)) return getGoodShortPlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'melolo' && !/^\d+$/.test(providerDramaId)) return getMeloloPlayback(providerDramaId, providerEpisodeId);
 
   const limiter = getRateLimiter();
 

@@ -208,7 +208,8 @@ export async function GET(request: Request): Promise<NextResponse> {
       provider === 'dramawave' ||
       provider === 'moboreels' ||
       (provider === 'reelshort' && !/^\d+$/.test(dramaId)) ||
-      (provider === 'goodshort' && !/^\d+$/.test(dramaId))
+      (provider === 'goodshort' && !/^\d+$/.test(dramaId)) ||
+      (provider === 'melolo' && !/^\d+$/.test(dramaId))
     ) {
       const playback = await getPlaybackUrl(provider, dramaId, episodeId, requestId);
       if (await hasUnsupportedOfflineKeyStream(playback.streamUrl, provider, requestId)) {

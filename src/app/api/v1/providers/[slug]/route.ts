@@ -19,6 +19,7 @@ import { dramaWaveProvider, fetchDramaWaveCatalog } from '@/lib/providers/dramaw
 import { fetchMoboReelsCatalog, moboReelsProvider } from '@/lib/providers/moboreels';
 import { fetchReelShortCatalog, reelShortProvider } from '@/lib/providers/reelshort';
 import { fetchGoodShortCatalog, goodShortProvider } from '@/lib/providers/goodshort';
+import { fetchMeloloCatalog, meloloProvider } from '@/lib/providers/melolo';
 
 export interface ProviderResponse {
     provider: {
@@ -255,8 +256,8 @@ export async function GET(
     const genre = searchParams.get('genre') || undefined;
 
     try {
-        const sansekaiProvider = sansekaiProviders.find((item) => item.slug === slug && ['pinedrama', 'melolo', 'freereels'].includes(item.slug));
-        const provider = slug === 'dramabox' ? dramaBoxProvider : slug === 'shortmax' ? shortMaxProvider : slug === 'dramabite' ? dramaBiteProvider : slug === 'stardusttv' ? stardustProvider : slug === 'flickreels' ? flickProvider : slug === 'starshort' ? starShortProvider : slug === 'playlet' ? playletProvider : slug === 'dramawave' ? dramaWaveProvider : slug === 'moboreels' ? moboReelsProvider : slug === 'reelshort' ? reelShortProvider : slug === 'goodshort' ? goodShortProvider : sansekaiProvider ? { id: slug, slug, name: sansekaiProvider.name, rating: 0, dramaCount: 0, episodeCount: 0, status: 'active' as const, description: sansekaiProvider.name, logoUrl: undefined, websiteUrl: undefined } : await getProviderBySlug(slug);
+        const sansekaiProvider = sansekaiProviders.find((item) => item.slug === slug && ['pinedrama', 'freereels'].includes(item.slug));
+        const provider = slug === 'dramabox' ? dramaBoxProvider : slug === 'shortmax' ? shortMaxProvider : slug === 'dramabite' ? dramaBiteProvider : slug === 'stardusttv' ? stardustProvider : slug === 'flickreels' ? flickProvider : slug === 'starshort' ? starShortProvider : slug === 'playlet' ? playletProvider : slug === 'dramawave' ? dramaWaveProvider : slug === 'moboreels' ? moboReelsProvider : slug === 'reelshort' ? reelShortProvider : slug === 'goodshort' ? goodShortProvider : slug === 'melolo' ? meloloProvider : sansekaiProvider ? { id: slug, slug, name: sansekaiProvider.name, rating: 0, dramaCount: 0, episodeCount: 0, status: 'active' as const, description: sansekaiProvider.name, logoUrl: undefined, websiteUrl: undefined } : await getProviderBySlug(slug);
 
         if (!provider) {
             const response: ApiResponse<null> = {
@@ -271,7 +272,7 @@ export async function GET(
             return NextResponse.json(response, { status: 404 });
         }
 
-        if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || slug === 'starshort' || slug === 'playlet' || slug === 'dramawave' || slug === 'moboreels' || slug === 'reelshort' || slug === 'goodshort' || sansekaiProvider) {
+        if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || slug === 'starshort' || slug === 'playlet' || slug === 'dramawave' || slug === 'moboreels' || slug === 'reelshort' || slug === 'goodshort' || slug === 'melolo' || sansekaiProvider) {
             const forceRefresh = searchParams.get('refresh') === '1';
             const cacheKey = `provider:v1:${slug}:p${page}:l${limit}:g${genre || 'all'}`;
             const { data: providerPayload, cache: cacheState } = await getOrFetchCatalogCache(
@@ -288,6 +289,7 @@ export async function GET(
                         : slug === 'moboreels' ? await fetchMoboReelsCatalog({ maxPages: Math.min(100, Math.max(3, page + 2)) })
                         : slug === 'reelshort' ? await fetchReelShortCatalog()
                         : slug === 'goodshort' ? await fetchGoodShortCatalog({ pageSize: 100, maxPages: Math.max(2, Math.ceil((page * limit) / 100) + 1) })
+                        : slug === 'melolo' ? await fetchMeloloCatalog()
                         : await fetchSansekaiCatalog(sansekaiProvider!);
                     const filtered = applyGenreFilter(catalog, genre);
                     const isServerPaginated = slug === 'dramabox' || slug === 'shortmax';
