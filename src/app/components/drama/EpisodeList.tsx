@@ -22,30 +22,25 @@ export function EpisodeList({
     isPremium,
     watchedEpisodes = [],
 }: EpisodeListProps) {
+    const isDramaNova = providerSlug.toLowerCase() === 'dramanova';
+    const visibleEpisodes = episodes.filter((ep) => isDramaNova || !ep.isLocked || isPremium);
+
     return (
         <div className="flex flex-wrap gap-2">
-            {episodes.map((ep) => {
-                const isDramaNova = providerSlug.toLowerCase() === 'dramanova';
-                const isLocked = isDramaNova ? false : (ep.isLocked && !isPremium);
+            {visibleEpisodes.map((ep) => {
                 const isWatched = watchedEpisodes.includes(ep.episodeNo);
 
                 return (
                     <Link
                         key={ep.episodeId}
-                        href={isLocked ? '#' : `/play/${providerSlug}/${encodeURIComponent(providerDramaId)}/${ep.episodeNo}`}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-all ${isLocked
-                                ? 'bg-slate-900/40 border-slate-800/50 text-slate-500 cursor-not-allowed'
-                                : isWatched
-                                    ? 'bg-green-500/10 border-green-500/30 text-green-500 hover:bg-green-500/20'
-                                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-red-500/50 hover:bg-slate-800 hover:text-white'
+                        href={`/play/${providerSlug}/${encodeURIComponent(providerDramaId)}/${ep.episodeNo}`}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm transition-all ${isWatched
+                                ? 'bg-green-500/10 border-green-500/30 text-green-500 hover:bg-green-500/20'
+                                : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-red-500/50 hover:bg-slate-800 hover:text-white'
                             }`}
-                        onClick={(e) => {
-                            if (isLocked) e.preventDefault();
-                        }}
                     >
-                        {isLocked && <Lock size={12} />}
                         <span className="font-medium whitespace-nowrap">Ep {ep.episodeNo}</span>
-                        {!isLocked && <EpisodeDownloadButton episode={ep} provider={providerSlug} dramaId={providerDramaId} dramaTitle={dramaTitle} />}
+                        <EpisodeDownloadButton episode={ep} provider={providerSlug} dramaId={providerDramaId} dramaTitle={dramaTitle} />
                     </Link>
                 );
             })}

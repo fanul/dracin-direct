@@ -209,46 +209,51 @@ export default function DramaDetailPage() {
       </div>
 
       {/* Episodes Section */}
-      <div className="px-4 pb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-lg font-black text-white">Episode</h3>
-            <span className="text-xs text-slate-500">
-              Total: {episodes.length} Episode
-            </span>
-          </div>
+      {(() => {
+        const visibleEpisodes = episodes.filter((ep) => !ep.isLocked || drama.isPremium);
+        return (
+          <div className="px-4 pb-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-lg font-black text-white">Episode</h3>
+                <span className="text-xs text-slate-500">
+                  Total: {visibleEpisodes.length} Episode
+                </span>
+              </div>
 
-          <ViewToggle viewMode={viewMode} onChange={setViewMode} />
-          <button type="button" className="flex items-center gap-1 text-xs text-slate-300 hover:text-white" onClick={() => fetch('/api/v1/downloads', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ episodes: episodes.filter((episode) => !episode.isLocked || drama.isPremium).map((episode) => ({ provider: drama.providerSlug, dramaId: drama.providerDramaId, dramaTitle: drama.title, episodeId: episode.providerEpisodeId || episode.chapterId || episode.episodeId, episodeNo: episode.episodeNo })) }) })}><Download size={14} /> Download All</button>
-        </div>
+              <ViewToggle viewMode={viewMode} onChange={setViewMode} />
+              <button type="button" className="flex items-center gap-1 text-xs text-slate-300 hover:text-white" onClick={() => fetch('/api/v1/downloads', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ episodes: visibleEpisodes.map((episode) => ({ provider: drama.providerSlug, dramaId: drama.providerDramaId, dramaTitle: drama.title, episodeId: episode.providerEpisodeId || episode.chapterId || episode.episodeId, episodeNo: episode.episodeNo })) }) })}><Download size={14} /> Download All</button>
+            </div>
 
-        {episodes.length > 0 ? (
-          viewMode === 'grid' ? (
-            <EpisodeGrid
-              episodes={episodes}
-              providerSlug={drama.providerSlug}
-              providerDramaId={drama.providerDramaId}
-              dramaTitle={drama.title}
-              isPremium={drama.isPremium}
-              watchedEpisodes={watchedEpisodes}
-            />
-          ) : (
-            <EpisodeList
-              episodes={episodes}
-              providerSlug={drama.providerSlug}
-              providerDramaId={drama.providerDramaId}
-              dramaTitle={drama.title}
-              isPremium={drama.isPremium}
-              watchedEpisodes={watchedEpisodes}
-            />
-          )
-        ) : (
-          <div className="text-center py-8 text-slate-500">
-            <Film size={48} className="mx-auto mb-3 opacity-30" />
-            <p className="text-sm">Belum ada episode tersedia</p>
+            {visibleEpisodes.length > 0 ? (
+              viewMode === 'grid' ? (
+                <EpisodeGrid
+                  episodes={visibleEpisodes}
+                  providerSlug={drama.providerSlug}
+                  providerDramaId={drama.providerDramaId}
+                  dramaTitle={drama.title}
+                  isPremium={drama.isPremium}
+                  watchedEpisodes={watchedEpisodes}
+                />
+              ) : (
+                <EpisodeList
+                  episodes={visibleEpisodes}
+                  providerSlug={drama.providerSlug}
+                  providerDramaId={drama.providerDramaId}
+                  dramaTitle={drama.title}
+                  isPremium={drama.isPremium}
+                  watchedEpisodes={watchedEpisodes}
+                />
+              )
+            ) : (
+              <div className="text-center py-8 text-slate-500">
+                <Film size={48} className="mx-auto mb-3 opacity-30" />
+                <p className="text-sm">Belum ada episode gratis tersedia</p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Related Dramas */}
       <RelatedDramas dramas={relatedDramas} />

@@ -27,6 +27,7 @@ export function EpisodeDrawer({
 }: EpisodeDrawerProps) {
     const drawerRef = useRef<HTMLDivElement>(null);
     const currentRef = useRef<HTMLButtonElement>(null);
+    const visibleEpisodes = episodes.filter((ep) => !ep.isLocked);
 
     // Scroll to current episode when opened
     useEffect(() => {
@@ -85,7 +86,7 @@ export function EpisodeDrawer({
                     <div>
                         <h2 className="text-lg font-bold text-white line-clamp-1">{dramaTitle}</h2>
                         <p className="text-sm text-slate-400">
-                            {episodes.length} Episode{episodes.length !== 1 ? 's' : ''}
+                            {visibleEpisodes.length} Episode{visibleEpisodes.length !== 1 ? 's' : ''}
                         </p>
                     </div>
                     <button
@@ -99,7 +100,7 @@ export function EpisodeDrawer({
 
                 {/* Episode List */}
                 <div className="overflow-y-auto h-[calc(100%-80px)] p-4 space-y-2 custom-scrollbar">
-                    {episodes.map((episode) => {
+                    {visibleEpisodes.map((episode) => {
                         const isCurrent = episode.episodeNo === currentEpisodeNo;
                         const isWatched = watchedEpisodes.includes(episode.episodeNo);
                         const isLocked = episode.isLocked;
