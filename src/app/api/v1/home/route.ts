@@ -275,6 +275,7 @@ async function buildHomeData(
     { ...shortMaxProvider, dramaCount: shortMaxDramas.length },
     { ...dramaBiteProvider, dramaCount: dramaBiteDramas.length },
     { ...stardustProvider, dramaCount: stardustDramas.length },
+    { ...flickProvider, dramaCount: flickDramas.length },
   ]) {
     if (!providersInfo.some((item) => item.slug === provider.slug)) {
       providersInfo.push({ slug: provider.slug, name: provider.name, contentCount: provider.dramaCount, isNew: true });
