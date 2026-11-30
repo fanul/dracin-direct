@@ -11,6 +11,7 @@ import { fetchSansekaiDetail, type SansekaiPlayableProvider } from '@/lib/provid
 import { fetchDramaBiteDetail } from '@/lib/providers/dramabite';
 import { fetchStardustDetail } from '@/lib/providers/stardusttv';
 import { fetchFlickDetail } from '@/lib/providers/flickreels';
+import { fetchStarShortDetail } from '@/lib/providers/starshort';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -53,6 +54,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('starshort:')) {
+      const drama = await fetchStarShortDetail(normalizedId.slice('starshort:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
     if (normalizedId.startsWith('stardusttv:')) {
       const drama = await fetchStardustDetail(normalizedId.slice('stardusttv:'.length));
       return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);

@@ -12,6 +12,7 @@ import { fetchSansekaiCatalog, sansekaiProviders } from '@/lib/providers/sanseka
 import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
 import { fetchStardustCatalog, stardustProvider } from '@/lib/providers/stardusttv';
 import { fetchFlickCatalog, flickProvider } from '@/lib/providers/flickreels';
+import { fetchStarShortCatalog, starShortProvider } from '@/lib/providers/starshort';
 
 export interface ProviderResponse {
     provider: {
@@ -249,7 +250,7 @@ export async function GET(
 
     try {
         const sansekaiProvider = sansekaiProviders.find((item) => item.slug === slug && ['pinedrama', 'melolo', 'freereels'].includes(item.slug));
-        const provider = slug === 'dramabox' ? dramaBoxProvider : slug === 'shortmax' ? shortMaxProvider : slug === 'dramabite' ? dramaBiteProvider : slug === 'stardusttv' ? stardustProvider : slug === 'flickreels' ? flickProvider : sansekaiProvider ? { id: slug, slug, name: sansekaiProvider.name, rating: 0, dramaCount: 0, episodeCount: 0, status: 'active' as const, description: sansekaiProvider.name, logoUrl: undefined, websiteUrl: undefined } : await getProviderBySlug(slug);
+        const provider = slug === 'dramabox' ? dramaBoxProvider : slug === 'shortmax' ? shortMaxProvider : slug === 'dramabite' ? dramaBiteProvider : slug === 'stardusttv' ? stardustProvider : slug === 'flickreels' ? flickProvider : slug === 'starshort' ? starShortProvider : sansekaiProvider ? { id: slug, slug, name: sansekaiProvider.name, rating: 0, dramaCount: 0, episodeCount: 0, status: 'active' as const, description: sansekaiProvider.name, logoUrl: undefined, websiteUrl: undefined } : await getProviderBySlug(slug);
 
         if (!provider) {
             const response: ApiResponse<null> = {
@@ -264,8 +265,8 @@ export async function GET(
             return NextResponse.json(response, { status: 404 });
         }
 
-        if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || sansekaiProvider) {
-            const catalog = slug === 'dramabox' ? await fetchDramaBoxCatalog(page) : slug === 'shortmax' ? await fetchShortMaxCatalog(page) : slug === 'dramabite' ? await fetchDramaBiteCatalog() : slug === 'stardusttv' ? await fetchStardustCatalog() : slug === 'flickreels' ? await fetchFlickCatalog() : await fetchSansekaiCatalog(sansekaiProvider!);
+        if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || slug === 'starshort' || sansekaiProvider) {
+            const catalog = slug === 'dramabox' ? await fetchDramaBoxCatalog(page) : slug === 'shortmax' ? await fetchShortMaxCatalog(page) : slug === 'dramabite' ? await fetchDramaBiteCatalog() : slug === 'stardusttv' ? await fetchStardustCatalog() : slug === 'flickreels' ? await fetchFlickCatalog() : slug === 'starshort' ? await fetchStarShortCatalog() : await fetchSansekaiCatalog(sansekaiProvider!);
             const dramas = applyGenreFilter(catalog, genre).slice(0, limit);
             const genres = [...new Set(dramas.flatMap((drama) => drama.tags))];
             return NextResponse.json({

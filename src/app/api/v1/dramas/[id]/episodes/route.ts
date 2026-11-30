@@ -12,6 +12,7 @@ import { fetchSansekaiEpisodes, type SansekaiPlayableProvider } from '@/lib/prov
 import { fetchDramaBiteEpisodes } from '@/lib/providers/dramabite';
 import { fetchStardustEpisodes } from '@/lib/providers/stardusttv';
 import { fetchFlickEpisodes } from '@/lib/providers/flickreels';
+import { fetchStarShortEpisodes } from '@/lib/providers/starshort';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('starshort:')) {
+      const episodes = await fetchStarShortEpisodes(normalizedId.slice('starshort:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
     if (normalizedId.startsWith('stardusttv:')) {
       const episodes = await fetchStardustEpisodes(normalizedId.slice('stardusttv:'.length));
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
