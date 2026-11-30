@@ -10,6 +10,7 @@ import { fetchDramaBoxEpisodes, fetchShortMaxEpisodes } from '@/lib/providers/dr
 import { fetchFlickReelsEpisodes, fetchFreeReelsEpisodes } from '@/lib/providers/sansekai-reels';
 import { fetchSansekaiEpisodes, type SansekaiPlayableProvider } from '@/lib/providers/sansekai';
 import { fetchDramaBiteEpisodes } from '@/lib/providers/dramabite';
+import { fetchStardustEpisodes } from '@/lib/providers/stardusttv';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,10 @@ export async function GET(
   })();
 
   try {
+    if (normalizedId.startsWith('stardusttv:')) {
+      const episodes = await fetchStardustEpisodes(normalizedId.slice('stardusttv:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
     if (normalizedId.startsWith('dramabite:')) {
       const episodes = await fetchDramaBiteEpisodes(normalizedId.slice('dramabite:'.length));
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);

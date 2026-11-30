@@ -8,6 +8,7 @@ import { getDramaBoxPlayback, getShortMaxPlayback } from '../providers/dramabox'
 import { getFlickReelsPlayback, getFreeReelsPlayback } from '../providers/sansekai-reels';
 import { getSansekaiPlayback, type SansekaiPlayableProvider } from '../providers/sansekai';
 import { getDramaBitePlayback } from '../providers/dramabite';
+import { getStardustPlayback } from '../providers/stardusttv';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -88,6 +89,7 @@ export async function getPlaybackUrl(
   requestId: string
 ): Promise<PlaybackResponse> {
   if (providerSlug === 'dramabite') return getDramaBitePlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'stardusttv') return getStardustPlayback(providerDramaId, providerEpisodeId);
 
   const limiter = getRateLimiter();
 

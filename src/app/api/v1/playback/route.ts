@@ -199,7 +199,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    if (provider === 'dramabite') {
+    if (provider === 'dramabite' || provider === 'stardusttv') {
       const playback = await getPlaybackUrl(provider, dramaId, episodeId, requestId);
       if (await hasUnsupportedOfflineKeyStream(playback.streamUrl, provider, requestId)) {
         return NextResponse.json({ data: null, meta: { requestId, timestamp: new Date().toISOString() }, error: { code: 'PROVIDER_UNAVAILABLE', message: 'Encrypted provider stream is not supported in web playback' } } satisfies ApiResponse<null>, { status: 502 });
