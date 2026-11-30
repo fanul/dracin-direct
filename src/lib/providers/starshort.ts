@@ -23,7 +23,7 @@ async function login() {
   if (!session.token) throw new Error('StarShort guest login failed');
 }
 async function catalogRaw() { await login(); return json(`${CONTENT}/cdp/home/tab/content`, undefined, { pageNum: 1, pageSize: 50, homeTabId: 821, clientId: 1057, osType: 5, language: 3 }) as Promise<Obj[]>; }
-function card(item: Obj): DramaCard { const id = String(item.fakeId); return { id: `starshort:${id}`, providerSlug: 'starshort', providerDramaId: id, title: String(item.title || id), coverUrl: String(item.cover || item.coverUrl || ''), episodeCount: Number(item.episodeCount || 0), tags: [], isPremium: false, providerName: 'StarShort', vipLevel: 'VIP9' }; }
+function card(item: Obj): DramaCard { const id = String(item.fakeId); return { id: `starshort:${id}`, providerSlug: 'starshort', providerDramaId: id, title: String(item.title || id), coverUrl: String(item.coverImgUrl || ''), episodeCount: Number(item.uploadOfEpisodes || 0), tags: [], isPremium: false, providerName: 'StarShort', vipLevel: 'VIP9' }; }
 export async function fetchStarShortCatalog() { return (await catalogRaw()).map(card); }
 async function detailRaw(id: string) { await login(); return json(`${CONTENT}/content/compilations/v2/${encodeURIComponent(id)}`) as Promise<Obj>; }
 async function episodesRaw(id: string) { await login(); return json(`${CONTENT}/content/state_res/episodic_movie/movies/${encodeURIComponent(id)}`) as Promise<Obj[]>; }

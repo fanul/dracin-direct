@@ -10,7 +10,7 @@ describe('StarShort direct provider', () => {
   it('logs in with {}, then maps catalog, detail, episodes, and playback', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({ userToken: 'token', productUserId: 'uid', authUserId: 'auth' }))
-      .mockResolvedValueOnce(json([{ fakeId: 'fake-1', title: 'Live title', cover: 'cover.jpg', episodeCount: 68 }]))
+      .mockResolvedValueOnce(json([{ fakeId: 'fake-1', title: 'Live title', coverImgUrl: 'cover.jpg', uploadOfEpisodes: 68 }]))
       .mockResolvedValueOnce(json({ fakeId: 'fake-1', title: 'Live title', cover: 'cover.jpg', introduce: 'Synopsis' }))
       .mockResolvedValueOnce(json([episode]))
       .mockResolvedValueOnce(json([episode]))
