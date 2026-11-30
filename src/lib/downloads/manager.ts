@@ -1,9 +1,18 @@
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
+
+function resolveFfmpegBinary(custom?: string): string {
+  if (custom) return custom;
+  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+  const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  const bundled = path.join(process.cwd(), 'node_modules', 'ffmpeg-static', binName);
+  if (existsSync(bundled)) return bundled;
+  return 'ffmpeg';
+}
 
 export type DownloadStatus = 'queued' | 'downloading' | 'completed' | 'failed' | 'cancelled';
 export interface DownloadRequest { provider: string; dramaId: string; dramaTitle?: string; episodeId: string; episodeNo: number }
@@ -82,8 +91,15 @@ export class DownloadManager {
   private async persist() {
     this.persistQueue = this.persistQueue.then(async () => {
       await mkdir(this.root, { recursive: true });
-      const target = path.join(this.root, '.downloads.json'), temp = `${target}.part`;
-      await writeFile(temp, JSON.stringify(this.state, null, 2)); await rename(temp, target);
+      const target = path.join(this.root, '.downloads.json'), temp = `${target}.${process.pid}.part`;
+      const serialized = JSON.stringify(this.state, null, 2);
+      try {
+        await writeFile(temp, serialized);
+        await rename(temp, target);
+      } catch {
+        await writeFile(target, serialized);
+        await rm(temp, { force: true }).catch(() => {});
+      }
     });
     await this.persistQueue;
   }
@@ -107,9 +123,9 @@ export class DownloadManager {
       const url = await this.options.resolve(job);
       if (/\.m3u8(?:\?|$)/i.test(url)) {
         const directory = path.join(this.root, job.provider, job.dramaTitle ? `${job.dramaId}_${safeSegment(job.dramaTitle)}` : job.dramaId); await mkdir(directory, { recursive: true });
-        const target = path.join(directory, `${job.episodeNo}.mp4`); part = `${target}.part`;
+        const target = path.join(directory, `${job.episodeNo}.mp4`); part = path.join(directory, `${job.episodeNo}.part.mp4`);
         await new Promise<void>((resolve, reject) => {
-          const child = spawn(this.options.ffmpeg || 'ffmpeg', ['-y', '-i', url, '-c', 'copy', part], { stdio: 'ignore' });
+          const child = spawn(resolveFfmpegBinary(this.options.ffmpeg), ['-y', '-i', url, '-c', 'copy', part], { stdio: 'ignore' });
           const abort = () => child.kill('SIGTERM'); signal.addEventListener('abort', abort, { once: true });
           child.once('error', reject); child.once('exit', (code) => { signal.removeEventListener('abort', abort); code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}`)); });
         });
