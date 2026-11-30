@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decodeNuxt, fetchStardustCatalog, fetchStardustDetail, fetchStardustEpisodes, getStardustPlayback } from '@/lib/providers/stardusttv';
+import {
+  STARDUST_CATALOG_ROUTES,
+  decodeNuxt,
+  fetchStardustCatalog,
+  fetchStardustDetail,
+  fetchStardustEpisodes,
+  getStardustPlayback,
+} from '@/lib/providers/stardusttv';
 
 const path = '/episodes/123-my-drama-456';
 const providerId = `456:${encodeURIComponent(path)}`;
@@ -24,11 +31,16 @@ describe('StardustTV direct provider', () => {
     const decoded = decodeNuxt(page) as { path: string };
     expect(decoded.path).toBe(path);
 
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(html(`<a href="${path}">Drama</a><a href="${path}">Duplicate</a>`))
-      .mockResolvedValueOnce(html(page))
-      .mockResolvedValueOnce(html(page))
-      .mockResolvedValueOnce(html(page));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://www.stardusttv.net/') {
+        return html(`<a href="${path}">Drama</a><a href="${path}">Duplicate</a>`);
+      }
+      if (url.endsWith(path)) {
+        return html(page);
+      }
+      return html('<html></html>');
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     expect(await fetchStardustCatalog()).toEqual([
@@ -40,6 +52,42 @@ describe('StardustTV direct provider', () => {
       expect.objectContaining({ providerEpisodeId: '2', episodeNo: 2, title: 'Episode 2' }),
     ]);
     expect(await getStardustPlayback(providerId, '1')).toEqual(expect.objectContaining({ streamUrl: 'https://cdn.test/1/index.m3u8', mimeType: 'application/vnd.apple.mpegurl' }));
+  });
+
+  it('crawls exactly the 14 finite locale routes, dedupes by video ID, preserves first path, and fills empty cover', async () => {
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === 'https://www.stardusttv.net/') {
+        return html(
+          '<a href="/episodes/01-first-title-101">A</a>' +
+          '<a href="/episodes/01-second-title-202"><img src="https://cdn.test/b.jpg" /></a>'
+        );
+      }
+      if (url === 'https://www.stardusttv.net/ja/') {
+        return html(
+          '<a href="/ja/episodes/01-jp-duplicate-101"><img src="https://cdn.test/a-filled.jpg" /></a>' +
+          '<a href="/ja/episodes/01-third-title-303"><img src="https://cdn.test/c.jpg" /></a>'
+        );
+      }
+      return html('<html></html>');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const catalog = await fetchStardustCatalog();
+    expect(requestedUrls.length).toBe(STARDUST_CATALOG_ROUTES.length);
+    expect(new Set(requestedUrls)).toEqual(
+      new Set(STARDUST_CATALOG_ROUTES.map((route) => `https://www.stardusttv.net${route}`))
+    );
+    expect(requestedUrls.some((url) => url.includes('/en/'))).toBe(false);
+
+    const ids = catalog.map((item) => item.providerDramaId.split(':', 1)[0]);
+    expect(ids).toEqual(['101', '202', '303']);
+    expect(catalog[0]).toMatchObject({
+      providerDramaId: `101:${encodeURIComponent('/episodes/01-first-title-101')}`,
+      coverUrl: 'https://cdn.test/a-filled.jpg',
+    });
   });
 
   it('serves playback before optional DB, cache, download, or rate-limit backends', async () => {

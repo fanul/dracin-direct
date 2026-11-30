@@ -47,9 +47,25 @@ export async function fetchDramaBiteCatalog(): Promise<DramaCard[]> {
     const videos = Array.isArray((module as Json).video_list) ? (module as Json).video_list as unknown[] : [];
     for (const video of videos) {
       const mapped = video && typeof video === 'object' ? card(video as Json) : null;
-      if (mapped) unique.set(mapped.providerDramaId, mapped);
+      if (mapped && !unique.has(mapped.providerDramaId)) {
+        unique.set(mapped.providerDramaId, mapped);
+      }
     }
   }
+
+  // ponytail: cap the first-party infinite feed at 10 pages; raise only if request cost stays acceptable.
+  for (let page = 0; page < 10; page += 1) {
+    const feed = await request('end_module', { page: String(page) });
+    const videos = Array.isArray(feed.video_list) ? feed.video_list : [];
+    for (const video of videos) {
+      const mapped = video && typeof video === 'object' ? card(video as Json) : null;
+      if (mapped && !unique.has(mapped.providerDramaId)) {
+        unique.set(mapped.providerDramaId, mapped);
+      }
+    }
+    if (!feed.has_next_page) break;
+  }
+
   return [...unique.values()];
 }
 

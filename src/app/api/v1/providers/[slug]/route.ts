@@ -268,10 +268,15 @@ export async function GET(
 
         if (slug === 'dramabox' || slug === 'shortmax' || slug === 'dramabite' || slug === 'stardusttv' || slug === 'flickreels' || slug === 'starshort' || slug === 'playlet' || sansekaiProvider) {
             const catalog = slug === 'dramabox' ? await fetchDramaBoxCatalog(page) : slug === 'shortmax' ? await fetchShortMaxCatalog(page) : slug === 'dramabite' ? await fetchDramaBiteCatalog() : slug === 'stardusttv' ? await fetchStardustCatalog() : slug === 'flickreels' ? await fetchFlickCatalog() : slug === 'starshort' ? await fetchStarShortCatalog() : slug === 'playlet' ? await fetchPlayletCatalog() : await fetchSansekaiCatalog(sansekaiProvider!);
-            const dramas = applyGenreFilter(catalog, genre).slice(0, limit);
-            const genres = [...new Set(dramas.flatMap((drama) => drama.tags))];
+            const filtered = applyGenreFilter(catalog, genre);
+            const isServerPaginated = slug === 'dramabox' || slug === 'shortmax';
+            const offset = isServerPaginated ? 0 : Math.max(0, (page - 1) * limit);
+            const dramas = filtered.slice(offset, offset + limit);
+            const genres = [...new Set(filtered.flatMap((drama) => drama.tags))];
+            const total = filtered.length;
+            const hasMore = isServerPaginated ? dramas.length === limit : offset + dramas.length < total;
             return NextResponse.json({
-                data: { provider, dramas, genres, pagination: { page, limit, total: dramas.length, hasMore: dramas.length === limit } },
+                data: { provider: { ...provider, dramaCount: total }, dramas, genres, pagination: { page, limit, total, hasMore } },
                 meta: { requestId, timestamp: new Date().toISOString() },
                 error: null,
             } satisfies ApiResponse<ProviderResponse>);

@@ -46,8 +46,43 @@ export class PlayletAdapter {
 }
 
 function adapter() { const appkey = process.env.PLAYLET_APPKEY; if (!appkey) throw new Error('PLAYLET_APPKEY missing'); return new PlayletAdapter({ appkey }); }
-function cards(raw: unknown): DramaCard[] { const seen = new Set<string>(); return objects(raw).flatMap(o => { const id = String(field(o, 'theater_id', 'theaterId') || ''); if (!id || seen.has(id) || !field(o, 'title', 'theater_name', 'name')) return []; seen.add(id); return [{ id: `playlet:${id}`, providerSlug: 'playlet', providerDramaId: id, title: String(field(o, 'title', 'theater_name', 'name')), coverUrl: String(field(o, 'cover', 'cover_url', 'coverUrl') || ''), episodeCount: Number(field(o, 'chapter_count', 'episode_count', 'upload_num') || 0), tags: [], isPremium: false, providerName: 'Playlet', vipLevel: 'VIP9' }]; }); }
-export async function fetchPlayletCatalog() { return cards(await adapter().catalog()); }
+function cards(raw: unknown): DramaCard[] {
+  const unique = new Map<string, DramaCard>();
+  for (const o of objects(raw)) {
+    const idVal = field(o, 'theater_id', 'theaterId');
+    const titleVal = field(o, 'title', 'theater_name', 'name');
+    const id = idVal !== undefined && idVal !== null ? String(idVal).trim() : '';
+    const title = titleVal !== undefined && titleVal !== null ? String(titleVal).trim() : '';
+    if (!id || !title) continue;
+
+    const coverUrl = String(field(o, 'cover', 'cover_url', 'coverUrl') || '');
+    const episodeCount = Number(field(o, 'chapter_count', 'episode_count', 'upload_num') || 0);
+    const existing = unique.get(id);
+    if (!existing) {
+      unique.set(id, {
+        id: `playlet:${id}`,
+        providerSlug: 'playlet',
+        providerDramaId: id,
+        title,
+        coverUrl,
+        episodeCount,
+        tags: [],
+        isPremium: false,
+        providerName: 'Playlet',
+        vipLevel: 'VIP9',
+      });
+    } else {
+      if (!existing.coverUrl && coverUrl) existing.coverUrl = coverUrl;
+      if (!existing.episodeCount && episodeCount) existing.episodeCount = episodeCount;
+    }
+  }
+  return [...unique.values()];
+}
+
+export async function fetchPlayletCatalog() {
+  // ponytail: one complete official-column response; add pagination only when the API exposes an explicit cursor/page field.
+  return cards(await adapter().catalog());
+}
 export async function fetchPlayletDetail(id: string): Promise<DramaDetail> { const raw = await adapter().detail(Number(id)), item = cards(raw).find(x => x.providerDramaId === id) || cards(raw)[0]; if (!item) throw new Error('Playlet detail missing'); return { ...item, id: `playlet:${id}`, providerDramaId: id, synopsis: String(field(objects(raw).find(o => field(o, 'theater_id', 'theaterId')) || {}, 'introduce', 'description') || ''), genres: [], language: '', lastUpdated: new Date().toISOString() }; }
 export async function fetchPlayletEpisodes(id: string): Promise<EpisodeItem[]> { const raw = await adapter().detail(Number(id)); return objects(raw).filter(o => field(o, 'chapter_id', 'chapterId')).map((o, i) => ({ episodeId: `playlet:${id}:${String(field(o, 'chapter_id', 'chapterId'))}`, providerEpisodeId: String(field(o, 'chapter_id', 'chapterId')), chapterId: String(field(o, 'chapter_id', 'chapterId')), episodeNo: Number(field(o, 'chapter_num', 'episode_no') || i + 1), title: String(field(o, 'title', 'chapter_name') || `Episode ${i + 1}`), durationMs: Number(field(o, 'duration') || 0) * 1000, isLocked: Boolean(field(o, 'is_lock', 'lock')) })); }
 export async function getPlayletPlayback(id: string, episodeId: string): Promise<PlaybackResponse> { const raw = await adapter().ticket(Number(id), Number(episodeId)), item = objects(raw).find(o => field(o, 'video_url', 'videoUrl')); if (!item) throw new Error('Playlet playback unavailable'); let url = String(field(item, 'video_url', 'videoUrl')); const token = field(item, 'encrypt_token', 'encryptToken'); if (token && !url.includes('encrypt_token=')) url += `${url.includes('?') ? '&' : '?'}encrypt_token=${encodeURIComponent(String(token))}`; return { streamUrl: url, mimeType: url.includes('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4', expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), headers: { Origin: 'https://playlet.com', Referer: 'https://playlet.com/' } }; }

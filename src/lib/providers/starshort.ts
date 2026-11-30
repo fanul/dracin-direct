@@ -22,7 +22,40 @@ async function login() {
   session = { token: String(user.userToken || ''), uid: String(user.productUserId || ''), accredit: String(user.authUserId || ''), expires: Date.now() + 30 * 60_000 };
   if (!session.token) throw new Error('StarShort guest login failed');
 }
-async function catalogRaw() { await login(); return json(`${CONTENT}/cdp/home/tab/content`, undefined, { pageNum: 1, pageSize: 50, homeTabId: 821, clientId: 1057, osType: 5, language: 3 }) as Promise<Obj[]>; }
+async function catalogRaw(): Promise<Obj[]> {
+  await login();
+  const rawTabs = await json(`${CONTENT}/cdp/home/tab/list`);
+  const tabs = Array.isArray(rawTabs) ? (rawTabs as Obj[]) : [];
+  const contentTabs = tabs.filter((tab) => {
+    const type = Number(tab.type);
+    return (type === 3 || type === 4) && tab.id !== undefined && tab.id !== null;
+  });
+
+  const unique = new Map<string, Obj>();
+  for (const tab of contentTabs) {
+    // ponytail: official tabs currently fit one 50-item page; cap at 5 pages for future growth.
+    for (let pageNum = 1; pageNum <= 5; pageNum += 1) {
+      const pageItems = await json(`${CONTENT}/cdp/home/tab/content`, undefined, {
+        pageNum,
+        pageSize: 50,
+        homeTabId: tab.id,
+        clientId: 1057,
+        osType: 5,
+        language: 3,
+      });
+      const list = Array.isArray(pageItems) ? (pageItems as Obj[]) : [];
+      for (const item of list) {
+        const fakeId = item?.fakeId ? String(item.fakeId) : '';
+        if (fakeId && !unique.has(fakeId)) {
+          unique.set(fakeId, item);
+        }
+      }
+      if (list.length < 50) break;
+    }
+  }
+
+  return [...unique.values()];
+}
 function card(item: Obj): DramaCard { const id = String(item.fakeId); return { id: `starshort:${id}`, providerSlug: 'starshort', providerDramaId: id, title: String(item.title || id), coverUrl: String(item.coverImgUrl || ''), episodeCount: Number(item.uploadOfEpisodes || 0), tags: [], isPremium: false, providerName: 'StarShort', vipLevel: 'VIP9' }; }
 export async function fetchStarShortCatalog() { return (await catalogRaw()).map(card); }
 async function detailRaw(id: string) { await login(); return json(`${CONTENT}/content/compilations/v2/${encodeURIComponent(id)}`) as Promise<Obj>; }
