@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { Play } from 'lucide-react';
+import { Check, Download, Loader2, Play } from 'lucide-react';
 import type { DramaCard as DramaCardType, DramaWithRank, ContinueWatchingItem } from '@/lib/types';
+import { enqueueAllSeriesEpisodes, useDramaDownloadStatus } from '@/hooks/useDownloads';
 
 type DramaCardProps = {
     drama: DramaCardType | DramaWithRank;
@@ -29,6 +31,29 @@ export function DramaCard({
 }: DramaCardProps) {
     const rank = (drama as DramaWithRank).rank;
     const isTopThree = rank && rank <= 3;
+    const [queueing, setQueueing] = useState(false);
+    const { isDownloaded, isDownloading, completedCount, activeCount } = useDramaDownloadStatus(
+        drama.providerSlug,
+        drama.providerDramaId
+    );
+
+    const handleDownloadAll = async (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (queueing || isDownloading) return;
+        setQueueing(true);
+        try {
+            await enqueueAllSeriesEpisodes({
+                providerSlug: drama.providerSlug,
+                providerDramaId: drama.providerDramaId,
+                title: drama.title,
+            });
+        } catch (err) {
+            console.error('Failed to enqueue series download:', err);
+        } finally {
+            setQueueing(false);
+        }
+    };
 
     const widthClass = 
         variant === 'compact' ? 'w-28' : 
@@ -69,11 +94,41 @@ export function DramaCard({
                     </div>
                 )}
 
+                {/* Top-Left: Download All Episodes Icon Button */}
+                <button
+                    type="button"
+                    onClick={handleDownloadAll}
+                    disabled={queueing || isDownloading}
+                    title={
+                        isDownloading
+                            ? `Mengunduh (${activeCount} antrean)...`
+                            : isDownloaded
+                                ? `Terdownload (${completedCount} ep) — klik untuk unduh ulang episode lain`
+                                : 'Download semua episode'
+                    }
+                    aria-label={`Download semua episode ${drama.title}`}
+                    className={`absolute top-1.5 left-1.5 z-20 w-7 h-7 rounded-full backdrop-blur flex items-center justify-center border transition-all shadow-md ${
+                        isDownloaded
+                            ? 'bg-emerald-600/90 border-emerald-400/60 text-white hover:bg-emerald-500'
+                            : isDownloading || queueing
+                                ? 'bg-amber-500/90 border-amber-300/60 text-white cursor-wait'
+                                : 'bg-black/75 border-white/20 text-white hover:bg-red-600 hover:border-red-400'
+                    }`}
+                >
+                    {queueing || isDownloading ? (
+                        <Loader2 size={13} className="animate-spin" />
+                    ) : isDownloaded ? (
+                        <Check size={13} />
+                    ) : (
+                        <Download size={13} />
+                    )}
+                </button>
+
                 {/* Rank Badge (for Trending) */}
                 {showRank && rank && (
-                    <div className="absolute top-2 left-2 flex flex-col items-center">
+                    <div className="absolute top-10 left-1.5 z-10 flex flex-col items-center">
                         <div className={`
-              w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shadow-md
+              w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shadow-md
               ${isTopThree ? 'bg-red-600 text-white' : 'bg-black/70 backdrop-blur text-white'}
             `}>
                             {rank === 1 && '🥇'}
@@ -84,10 +139,25 @@ export function DramaCard({
                     </div>
                 )}
 
-                {/* Provider Badge */}
+                {/* Top-Right: Direct / Downloaded Status Badge */}
+                <div
+                    className={`absolute top-1.5 right-1.5 z-20 backdrop-blur px-2 py-0.5 rounded border shadow-sm ${
+                        isDownloaded
+                            ? 'bg-emerald-600/90 border-emerald-400/50 text-white'
+                            : isDownloading
+                                ? 'bg-amber-500/90 border-amber-300/50 text-white'
+                                : 'bg-sky-600/85 border-sky-400/50 text-white'
+                    }`}
+                >
+                    <span className="text-[10px] font-bold tracking-wide">
+                        {isDownloaded ? 'Downloaded' : isDownloading ? 'Downloading' : 'Direct'}
+                    </span>
+                </div>
+
+                {/* Provider Badge (bottom-right) */}
                 {showProviderBadge && (
-                    <div className="absolute top-1.5 right-1.5 bg-black/70 backdrop-blur px-2 py-0.5 rounded border border-red-500/40">
-                        <span className="text-[10px] text-red-400 font-bold tracking-wide truncate max-w-[80px]">
+                    <div className="absolute bottom-1.5 right-1.5 z-10 bg-black/75 backdrop-blur px-2 py-0.5 rounded border border-red-500/40">
+                        <span className="text-[10px] text-red-400 font-bold tracking-wide truncate max-w-[80px] block">
                             {drama.providerName}
                         </span>
                     </div>
@@ -95,7 +165,7 @@ export function DramaCard({
 
                 {/* Rating Badge */}
                 {showRating && drama.rating && (
-                    <div className="absolute top-1.5 left-1.5 bg-amber-500/90 backdrop-blur px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                    <div className="absolute bottom-1.5 left-1.5 z-10 bg-amber-500/90 backdrop-blur px-1.5 py-0.5 rounded flex items-center gap-0.5">
                         <span className="text-[10px] text-white font-bold">★</span>
                         <span className="text-[10px] text-white font-bold">{drama.rating.toFixed(1)}</span>
                     </div>
@@ -103,7 +173,7 @@ export function DramaCard({
 
                 {/* New Badge */}
                 {showNewBadge && (
-                    <div className="absolute top-1.5 left-1.5 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-md">
+                    <div className="absolute top-10 left-1.5 z-10 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-md">
                         BARU
                     </div>
                 )}

@@ -13,6 +13,10 @@ import { fetchStardustDetail } from '@/lib/providers/stardusttv';
 import { fetchFlickDetail } from '@/lib/providers/flickreels';
 import { fetchStarShortDetail } from '@/lib/providers/starshort';
 import { fetchPlayletDetail } from '@/lib/providers/playlet';
+import { fetchDramaWaveDetail } from '@/lib/providers/dramawave';
+import { fetchMoboReelsDetail } from '@/lib/providers/moboreels';
+import { fetchReelShortDetail } from '@/lib/providers/reelshort';
+import { fetchGoodShortDetail } from '@/lib/providers/goodshort';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -65,6 +69,22 @@ export async function GET(
     }
     if (normalizedId.startsWith('stardusttv:')) {
       const drama = await fetchStardustDetail(normalizedId.slice('stardusttv:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('dramawave:')) {
+      const drama = await fetchDramaWaveDetail(normalizedId.slice('dramawave:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('moboreels:')) {
+      const drama = await fetchMoboReelsDetail(normalizedId.slice('moboreels:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('reelshort:') && !/^\d+$/.test(normalizedId.slice('reelshort:'.length))) {
+      const drama = await fetchReelShortDetail(normalizedId.slice('reelshort:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('goodshort:') && !/^\d+$/.test(normalizedId.slice('goodshort:'.length))) {
+      const drama = await fetchGoodShortDetail(normalizedId.slice('goodshort:'.length));
       return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
     if (normalizedId.startsWith('dramabite:')) {

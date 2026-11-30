@@ -31,8 +31,16 @@ export interface DramaDetailWithRelated {
   related: DramaCard[];
 }
 
+function normalizeDramaApiId(id: string): string {
+  try {
+    return encodeURIComponent(decodeURIComponent(id));
+  } catch {
+    return encodeURIComponent(id);
+  }
+}
+
 export async function getDramaDetail(id: string): Promise<DramaDetailWithRelated | null> {
-  const { data, error } = await fetchAPI<DramaDetailWithRelated>(`${API_BASE}/dramas/${id}`);
+  const { data, error } = await fetchAPI<DramaDetailWithRelated>(`${API_BASE}/dramas/${normalizeDramaApiId(id)}`);
   if (error) throw new Error(error);
   return data;
 }
@@ -43,7 +51,7 @@ export async function getRelatedDramas(id: string): Promise<DramaCard[]> {
 }
 
 export async function getDramaEpisodes(id: string): Promise<EpisodeItem[]> {
-  const { data, error } = await fetchAPI<EpisodeItem[]>(`${API_BASE}/dramas/${id}/episodes`);
+  const { data, error } = await fetchAPI<EpisodeItem[]>(`${API_BASE}/dramas/${normalizeDramaApiId(id)}/episodes`);
   if (error) throw new Error(error);
   return data || [];
 }
@@ -63,7 +71,7 @@ export async function getPlaybackUrl(
   userId: string = 'guest'
 ): Promise<PlaybackResponse | null> {
   const { data } = await fetchAPI<PlaybackResponse>(
-    `${API_BASE}/playback?provider=${provider}&drama=${drama}&episode=${episode}&userId=${userId}`
+    `${API_BASE}/playback?provider=${encodeURIComponent(provider)}&drama=${encodeURIComponent(drama)}&episode=${encodeURIComponent(episode)}&userId=${encodeURIComponent(userId)}`
   );
   return data;
 }

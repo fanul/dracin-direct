@@ -12,6 +12,10 @@ import { getDramaBitePlayback } from '../providers/dramabite';
 import { getStardustPlayback } from '../providers/stardusttv';
 import { getFlickPlayback } from '../providers/flickreels';
 import { getPlayletPlayback } from '../providers/playlet';
+import { getDramaWavePlayback } from '../providers/dramawave';
+import { getMoboReelsPlayback } from '../providers/moboreels';
+import { getReelShortPlayback } from '../providers/reelshort';
+import { getGoodShortPlayback } from '../providers/goodshort';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -96,6 +100,10 @@ export async function getPlaybackUrl(
   if (providerSlug === 'stardusttv') return getStardustPlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'flickreels') return getFlickPlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'playlet') return getPlayletPlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'dramawave') return getDramaWavePlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'moboreels') return getMoboReelsPlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'reelshort' && !/^\d+$/.test(providerDramaId)) return getReelShortPlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'goodshort' && !/^\d+$/.test(providerDramaId)) return getGoodShortPlayback(providerDramaId, providerEpisodeId);
 
   const limiter = getRateLimiter();
 

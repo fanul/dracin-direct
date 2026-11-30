@@ -105,8 +105,33 @@ function episodePayload(source: string): { path: string; episodes: StardustEpiso
   return { path: payload.path, episodes, videoInfo: entry?.video_info };
 }
 
+function extractCoverUrl(anchorHtml: string): string {
+  const posterMatch = anchorHtml.match(/<img[^>]+class="[^"]*\bposter\b[^"]*"[^>]+(?:src|data-src)="([^"]+)"/i)
+    || anchorHtml.match(/<img[^>]+(?:src|data-src)="([^"]+)"[^>]+class="[^"]*\bposter\b[^"]*"/i);
+  if (posterMatch?.[1] && !posterMatch[1].startsWith('data:')) {
+    return posterMatch[1].replaceAll('&amp;', '&');
+  }
+  for (const imgMatch of anchorHtml.matchAll(/<img[^>]+(?:src|data-src)="([^"]+)"/gi)) {
+    const candidate = imgMatch[1]?.replaceAll('&amp;', '&') || '';
+    if (candidate && !candidate.startsWith('data:')) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
+function extractAnchorTitle(anchorHtml: string): string {
+  const titleMatch = anchorHtml.match(/^<a[^>]+title="([^"]+)"/i);
+  if (!titleMatch?.[1]) return '';
+  return titleMatch[1]
+    .replaceAll('&amp;', '&')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&quot;', '"')
+    .trim();
+}
+
 export async function fetchStardustCatalog(): Promise<DramaCard[]> {
-  const unique = new Map<string, { path: string; coverUrl: string }>();
+  const unique = new Map<string, { path: string; coverUrl: string; title: string }>();
   const concurrency = 4;
   let cursor = 0;
 
@@ -129,12 +154,13 @@ export async function fetchStardustCatalog(): Promise<DramaCard[]> {
         } catch {
           continue;
         }
-        const coverUrl = match[0].match(/<img[^>]+(?:src|data-src)="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&') || '';
+        const coverUrl = extractCoverUrl(match[0]);
+        const title = extractAnchorTitle(match[0]) || titleFromPath(canonicalPath);
         const existing = unique.get(id);
         if (!existing) {
-          unique.set(id, { path: canonicalPath, coverUrl });
-        } else if (!existing.coverUrl && coverUrl) {
-          existing.coverUrl = coverUrl;
+          unique.set(id, { path: canonicalPath, coverUrl, title });
+        } else {
+          if (!existing.coverUrl && coverUrl) existing.coverUrl = coverUrl;
         }
       }
     }
@@ -146,7 +172,7 @@ export async function fetchStardustCatalog(): Promise<DramaCard[]> {
     id: `stardusttv:${id}:${encodeURIComponent(entry.path)}`,
     providerSlug: 'stardusttv',
     providerDramaId: `${id}:${encodeURIComponent(entry.path)}`,
-    title: titleFromPath(entry.path),
+    title: entry.title,
     coverUrl: entry.coverUrl,
     episodeCount: 0,
     tags: [],

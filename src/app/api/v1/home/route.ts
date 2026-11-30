@@ -17,11 +17,24 @@ import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramab
 import { fetchStardustCatalog, stardustProvider } from '@/lib/providers/stardusttv';
 import { fetchFlickCatalog, flickProvider } from '@/lib/providers/flickreels';
 import { fetchStarShortCatalog, starShortProvider } from '@/lib/providers/starshort';
+import { dramaWaveProvider, fetchDramaWaveCatalog } from '@/lib/providers/dramawave';
+import { fetchMoboReelsCatalog, moboReelsProvider } from '@/lib/providers/moboreels';
+import { fetchReelShortCatalog, reelShortProvider } from '@/lib/providers/reelshort';
+import { fetchGoodShortCatalog, goodShortProvider } from '@/lib/providers/goodshort';
 import { createProviderHealthGate, getLatestProviderHealthReport } from '@/lib/homepage/quality';
 import { getLaunchCachePolicy } from '@/lib/providers/launch-cache-policy';
 import type { ApiResponse, HomeResponseData, NewReleaseGroup, ContinueWatchingItem, GenreData, DramaCard, ProviderInfo, FeaturedDrama } from '@/lib/types';
 
-const PLAYABLE_HOME_PROVIDERS = new Set(['dramabite', 'stardusttv', 'flickreels', 'starshort']);
+const PLAYABLE_HOME_PROVIDERS = new Set([
+  'dramabite',
+  'stardusttv',
+  'flickreels',
+  'starshort',
+  'dramawave',
+  'moboreels',
+  'reelshort',
+  'goodshort',
+]);
 
 function interleaveDramas(lists: DramaCard[][]): DramaCard[] {
   const result: DramaCard[] = [];
@@ -69,8 +82,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     const cache = getCacheManager();
 
     const userCacheScope = userId || 'guest';
-    const freshCacheKey = `home:sections:v5:${userCacheScope}`;
-    const staleCacheKey = `home:sections:v5:stale:${userCacheScope}`;
+    const freshCacheKey = `home:sections:v7:${userCacheScope}`;
+    const staleCacheKey = `home:sections:v7:stale:${userCacheScope}`;
 
     // Fresh cache path
     const cached = await cache.get<HomeResponseData>(freshCacheKey);
@@ -209,11 +222,15 @@ async function buildHomeData(
     providerResultsPromise,
   ]);
 
-  const [dramaBiteDramas, stardustDramas, flickDramas, starShortDramas] = await Promise.all([
+  const [dramaBiteDramas, stardustDramas, flickDramas, starShortDramas, dramaWaveDramas, moboReelsDramas, reelShortDramas, goodShortDramas] = await Promise.all([
     fetchDramaBiteCatalog().catch(() => []),
     fetchStardustCatalog().catch(() => []),
     fetchFlickCatalog().catch(() => []),
     fetchStarShortCatalog().catch(() => []),
+    fetchDramaWaveCatalog({ maxPages: 2 }).catch(() => []),
+    fetchMoboReelsCatalog({ maxPages: 2 }).catch(() => []),
+    fetchReelShortCatalog().catch(() => []),
+    fetchGoodShortCatalog({ pageSize: 100, maxPages: 1 }).catch(() => []),
   ]);
 
   const playableProviderResults: AggregatedResult[] = [
@@ -221,6 +238,10 @@ async function buildHomeData(
     { provider: 'stardusttv', providerName: 'StardustTV', dramas: stardustDramas, success: stardustDramas.length > 0, latencyMs: 0 },
     { provider: 'flickreels', providerName: 'FlickReels', dramas: flickDramas, success: flickDramas.length > 0, latencyMs: 0 },
     { provider: 'starshort', providerName: 'StarShort', dramas: starShortDramas, success: starShortDramas.length > 0, latencyMs: 0 },
+    { provider: 'dramawave', providerName: 'DramaWave', dramas: dramaWaveDramas, success: dramaWaveDramas.length > 0, latencyMs: 0 },
+    { provider: 'moboreels', providerName: 'MoboReels', dramas: moboReelsDramas, success: moboReelsDramas.length > 0, latencyMs: 0 },
+    { provider: 'reelshort', providerName: 'ReelShort', dramas: reelShortDramas, success: reelShortDramas.length > 0, latencyMs: 0 },
+    { provider: 'goodshort', providerName: 'GoodShort', dramas: goodShortDramas, success: goodShortDramas.length > 0, latencyMs: 0 },
   ];
 
   // Keep only verified playable providers from any aggregated/DB results
@@ -237,6 +258,10 @@ async function buildHomeData(
     stardustDramas,
     flickDramas,
     starShortDramas,
+    dramaWaveDramas,
+    moboReelsDramas,
+    reelShortDramas,
+    goodShortDramas,
   ]);
 
   // Filter DB sections to playable providers only
@@ -292,6 +317,10 @@ async function buildHomeData(
     { ...stardustProvider, dramaCount: stardustDramas.length },
     { ...flickProvider, dramaCount: flickDramas.length },
     { ...starShortProvider, dramaCount: starShortDramas.length },
+    { ...dramaWaveProvider, dramaCount: dramaWaveDramas.length },
+    { ...moboReelsProvider, dramaCount: moboReelsDramas.length },
+    { ...reelShortProvider, dramaCount: reelShortDramas.length },
+    { ...goodShortProvider, dramaCount: goodShortDramas.length },
   ]) {
     const existing = providersInfo.find((item) => item.slug === provider.slug);
     if (existing) {

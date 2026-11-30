@@ -14,6 +14,10 @@ import { fetchStardustEpisodes } from '@/lib/providers/stardusttv';
 import { fetchFlickEpisodes } from '@/lib/providers/flickreels';
 import { fetchStarShortEpisodes } from '@/lib/providers/starshort';
 import { fetchPlayletEpisodes } from '@/lib/providers/playlet';
+import { fetchDramaWaveEpisodes } from '@/lib/providers/dramawave';
+import { fetchMoboReelsEpisodes } from '@/lib/providers/moboreels';
+import { fetchReelShortEpisodes } from '@/lib/providers/reelshort';
+import { fetchGoodShortEpisodes } from '@/lib/providers/goodshort';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,6 +70,22 @@ export async function GET(
     }
     if (normalizedId.startsWith('dramabite:')) {
       const episodes = await fetchDramaBiteEpisodes(normalizedId.slice('dramabite:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('dramawave:')) {
+      const episodes = await fetchDramaWaveEpisodes(normalizedId.slice('dramawave:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('moboreels:')) {
+      const episodes = await fetchMoboReelsEpisodes(normalizedId.slice('moboreels:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('reelshort:') && !/^\d+$/.test(normalizedId.slice('reelshort:'.length))) {
+      const episodes = await fetchReelShortEpisodes(normalizedId.slice('reelshort:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('goodshort:') && !/^\d+$/.test(normalizedId.slice('goodshort:'.length))) {
+      const episodes = await fetchGoodShortEpisodes(normalizedId.slice('goodshort:'.length));
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
     }
     if (normalizedId.startsWith('dramabox:') || normalizedId.startsWith('shortmax:')) {
