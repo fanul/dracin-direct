@@ -11,6 +11,7 @@ import { fetchFlickReelsEpisodes, fetchFreeReelsEpisodes } from '@/lib/providers
 import { fetchSansekaiEpisodes, type SansekaiPlayableProvider } from '@/lib/providers/sansekai';
 import { fetchDramaBiteEpisodes } from '@/lib/providers/dramabite';
 import { fetchStardustEpisodes } from '@/lib/providers/stardusttv';
+import { fetchFlickEpisodes } from '@/lib/providers/flickreels';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +65,11 @@ export async function GET(
       return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
     }
 
-    if (normalizedId.startsWith('flickreels:') || normalizedId.startsWith('freereels:')) {
+    if (normalizedId.startsWith('flickreels:')) {
+      const episodes = await fetchFlickEpisodes(normalizedId.slice('flickreels:'.length));
+      return NextResponse.json({ data: episodes, meta: { requestId, timestamp: new Date().toISOString(), pagination: { page: 1, pageSize: episodes.length, total: episodes.length } }, error: null } satisfies ApiResponse<EpisodeItem[]>);
+    }
+    if (normalizedId.startsWith('freereels:')) {
       const flick = normalizedId.startsWith('flickreels:');
       const slug = normalizedId.slice((flick ? 'flickreels:' : 'freereels:').length);
       const episodes = await (flick ? fetchFlickReelsEpisodes(slug) : fetchFreeReelsEpisodes(slug));

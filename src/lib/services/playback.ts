@@ -5,10 +5,11 @@ import { getRateLimiter } from '../rate-limit/upstash';
 import { logger } from '../observability/logger';
 import type { PlaybackResponse } from '../types';
 import { getDramaBoxPlayback, getShortMaxPlayback } from '../providers/dramabox';
-import { getFlickReelsPlayback, getFreeReelsPlayback } from '../providers/sansekai-reels';
+import { getFreeReelsPlayback } from '../providers/sansekai-reels';
 import { getSansekaiPlayback, type SansekaiPlayableProvider } from '../providers/sansekai';
 import { getDramaBitePlayback } from '../providers/dramabite';
 import { getStardustPlayback } from '../providers/stardusttv';
+import { getFlickPlayback } from '../providers/flickreels';
 
 const captainToken = process.env.CAPTAIN_API_TOKEN || '';
 const captainClient = createCaptainClient(captainToken);
@@ -90,6 +91,7 @@ export async function getPlaybackUrl(
 ): Promise<PlaybackResponse> {
   if (providerSlug === 'dramabite') return getDramaBitePlayback(providerDramaId, providerEpisodeId);
   if (providerSlug === 'stardusttv') return getStardustPlayback(providerDramaId, providerEpisodeId);
+  if (providerSlug === 'flickreels') return getFlickPlayback(providerDramaId, providerEpisodeId);
 
   const limiter = getRateLimiter();
 
@@ -103,7 +105,7 @@ export async function getPlaybackUrl(
   if (providerSlug === 'shortmax') {
     return getShortMaxPlayback(providerDramaId, providerEpisodeId);
   }
-  if (providerSlug === 'flickreels') return getFlickReelsPlayback(providerDramaId, providerEpisodeId);
+
   if (providerSlug === 'freereels') return getFreeReelsPlayback(providerDramaId, providerEpisodeId);
   if (['pinedrama', 'goodshort', 'melolo', 'netshort', 'reelshort'].includes(providerSlug)) return getSansekaiPlayback(providerSlug as SansekaiPlayableProvider, providerDramaId, providerEpisodeId);
 

@@ -10,6 +10,7 @@ import { fetchFlickReelsDetail, fetchFreeReelsDetail } from '@/lib/providers/san
 import { fetchSansekaiDetail, type SansekaiPlayableProvider } from '@/lib/providers/sansekai';
 import { fetchDramaBiteDetail } from '@/lib/providers/dramabite';
 import { fetchStardustDetail } from '@/lib/providers/stardusttv';
+import { fetchFlickDetail } from '@/lib/providers/flickreels';
 
 export interface DramaDetailResponse {
   drama: DramaDetail;
@@ -68,7 +69,11 @@ export async function GET(
       const drama = await fetchShortMaxDetail(normalizedId.slice('shortmax:'.length));
       if (drama) return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
     }
-    if (normalizedId.startsWith('flickreels:') || normalizedId.startsWith('freereels:')) {
+    if (normalizedId.startsWith('flickreels:')) {
+      const drama = await fetchFlickDetail(normalizedId.slice('flickreels:'.length));
+      return NextResponse.json({ data: { drama, related: [] }, meta: { requestId, timestamp: new Date().toISOString() }, error: null } satisfies ApiResponse<DramaDetailResponse>);
+    }
+    if (normalizedId.startsWith('freereels:')) {
       const flick = normalizedId.startsWith('flickreels:');
       const slug = normalizedId.slice((flick ? 'flickreels:' : 'freereels:').length);
       const drama = await (flick ? fetchFlickReelsDetail(slug) : fetchFreeReelsDetail(slug));

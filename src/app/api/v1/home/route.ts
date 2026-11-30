@@ -17,6 +17,7 @@ import { dramaBoxProvider, fetchDramaBoxCatalog, fetchDramaBoxLatest, fetchDrama
 import { fetchSansekaiCatalog, sansekaiProviderInfo, sansekaiProviders } from '@/lib/providers/sansekai-catalog';
 import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
 import { fetchStardustCatalog, stardustProvider } from '@/lib/providers/stardusttv';
+import { fetchFlickCatalog, flickProvider } from '@/lib/providers/flickreels';
 import { createProviderHealthGate, getLatestProviderHealthReport } from '@/lib/homepage/quality';
 import { getLaunchCachePolicy } from '@/lib/providers/launch-cache-policy';
 import type { ApiResponse, HomeResponseData, NewReleaseGroup, ContinueWatchingItem, GenreData, DramaCard, ProviderInfo } from '@/lib/types';
@@ -196,11 +197,12 @@ async function buildHomeData(
     providerResultsPromise,
   ]);
 
-  const [dramaBoxDramas, shortMaxDramas, dramaBiteDramas, stardustDramas, directRecommended, directTrending, directLatest, directShortMax] = await Promise.all([
+  const [dramaBoxDramas, shortMaxDramas, dramaBiteDramas, stardustDramas, flickDramas, directRecommended, directTrending, directLatest, directShortMax] = await Promise.all([
     fetchDramaBoxCatalog(1).catch(() => []),
     fetchShortMaxCatalog(1).catch(() => []),
     fetchDramaBiteCatalog().catch(() => []),
     fetchStardustCatalog().catch(() => []),
+    fetchFlickCatalog().catch(() => []),
     fetchDramaBoxRecommended(1).catch(() => []),
     fetchDramaBoxTrending(1).catch(() => []),
     fetchDramaBoxLatest(1).catch(() => []),
@@ -211,6 +213,7 @@ async function buildHomeData(
     { provider: 'shortmax', providerName: 'ShortMax', dramas: shortMaxDramas, success: shortMaxDramas.length > 0, latencyMs: 0 },
     { provider: 'dramabite', providerName: 'DramaBite', dramas: dramaBiteDramas, success: dramaBiteDramas.length > 0, latencyMs: 0 },
     { provider: 'stardusttv', providerName: 'StardustTV', dramas: stardustDramas, success: stardustDramas.length > 0, latencyMs: 0 },
+    { provider: 'flickreels', providerName: 'FlickReels', dramas: flickDramas, success: flickDramas.length > 0, latencyMs: 0 },
   );
 
   const sansekaiCatalogs: Array<{ provider: (typeof sansekaiProviders)[number]; dramas: DramaCard[] }> = optionalBackendsAvailable ? await Promise.all(sansekaiProviders.map(async (provider) => {
@@ -285,7 +288,7 @@ async function buildHomeData(
     else providersInfo.push(info);
   }
   // Only advertise providers whose current catalog IDs pass detail → episodes → playback.
-  const playableProviders = new Set(['dramabox', 'shortmax', 'pinedrama', 'dramabite', 'stardusttv']);
+  const playableProviders = new Set(['dramabox', 'shortmax', 'pinedrama', 'dramabite', 'stardusttv', 'flickreels']);
   const activeSlugs = new Set(providerResults.filter((result) => result.dramas.length > 0 && playableProviders.has(result.provider)).map((result) => result.provider));
   const visibleProviders = providersInfo.filter((provider) => playableProviders.has(provider.slug) && (provider.contentCount > 0 || activeSlugs.has(provider.slug)));
 
