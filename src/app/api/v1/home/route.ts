@@ -40,26 +40,12 @@ export async function GET(request: Request): Promise<NextResponse> {
   // Get user ID from headers if available (for continue watching)
   const userId = request.headers.get('x-user-id');
 
-  // Preflight environment check to catch configuration issues early
+  // Optional backends degrade independently below; direct providers must remain available.
   const envCheck = preflightEnvCheck();
-  if (!envCheck.success) {
-    console.error(`[${requestId}] Environment validation failed:`, envCheck.errors);
-    logger.error('home_env_validation_failed', {
-      requestId,
-      errors: envCheck.errors,
-      missingVars: envCheck.missingVars,
-    });
-
-    const response: ApiResponse<null> = {
-      data: null,
-      meta: { requestId, timestamp: new Date().toISOString() },
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: `Environment configuration error: ${envCheck.missingVars.join(', ')}`,
-      },
-    };
-    return NextResponse.json(response, { status: 500 });
-  }
+  if (!envCheck.success) logger.warn('home_optional_backends_unavailable', {
+    requestId,
+    missingVars: envCheck.missingVars,
+  });
 
   try {
     const cache = getCacheManager();
