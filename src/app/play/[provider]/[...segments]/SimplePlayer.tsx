@@ -49,9 +49,10 @@ export default function SimplePlayer() {
     10
   );
 
-  const playerElementRef = useRef<HTMLVideoElement | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const playerInstanceRef = useRef<Player | null>(null);
   const shouldAutoplayRef = useRef(true);
+  const [playerReady, setPlayerReady] = useState(false);
   const [playbackData, setPlaybackData] = useState<PlaybackResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export default function SimplePlayer() {
     setPlaybackData(null);
 
     const existingPlayer = playerInstanceRef.current;
-    if (existingPlayer) {
+    if (existingPlayer && !existingPlayer.isDisposed()) {
       existingPlayer.pause();
       existingPlayer.reset();
     }
@@ -121,30 +122,54 @@ export default function SimplePlayer() {
     };
   }, [provider, dramaId, episodeNo]);
 
+  // Mount & dispose Video.js safely across React 19 Strict Mode double-mount and client navigation
   useEffect(() => {
-    const videoElement = playerElementRef.current;
-    if (!videoElement) return;
+    const container = playerContainerRef.current;
+    if (!container) return;
 
-    if (!playerInstanceRef.current) {
-      playerInstanceRef.current = videojs(videoElement, {
-        autoplay: true,
-        controls: true,
-        responsive: true,
-        fluid: false,
-        fill: true,
-        preload: 'auto',
-        playsinline: true,
-        controlBar: {
-          pictureInPictureToggle: false,
-        },
-        html5: {
-          nativeTextTracks: useNativeTextTracks,
-        },
-      });
-    }
+    container.innerHTML = '';
+    const videoElement = document.createElement('video-js');
+    videoElement.className = 'vjs-big-play-centered vjs-fill';
+    videoElement.setAttribute('playsinline', '');
+    videoElement.setAttribute('controls', '');
+    videoElement.setAttribute('crossorigin', 'anonymous');
+    container.appendChild(videoElement);
 
+    const player = videojs(videoElement, {
+      autoplay: true,
+      controls: true,
+      responsive: true,
+      fluid: false,
+      fill: true,
+      preload: 'auto',
+      playsinline: true,
+      controlBar: {
+        pictureInPictureToggle: false,
+      },
+      html5: {
+        nativeTextTracks: useNativeTextTracks,
+      },
+    });
+
+    playerInstanceRef.current = player;
+    setPlayerReady(true);
+
+    return () => {
+      setPlayerReady(false);
+      if (!player.isDisposed()) {
+        player.dispose();
+      }
+      if (playerInstanceRef.current === player) {
+        playerInstanceRef.current = null;
+      }
+      container.innerHTML = '';
+    };
+  }, [useNativeTextTracks]);
+
+  // Attach ended & error listeners with fresh episode/router state
+  useEffect(() => {
     const player = playerInstanceRef.current;
-    if (!player) return;
+    if (!playerReady || !player || player.isDisposed()) return;
 
     const handleEnded = () => {
       const currentIndex = episodes.findIndex((ep) => ep.episodeNo === episodeNo);
@@ -168,14 +193,16 @@ export default function SimplePlayer() {
     player.on('error', handleError);
 
     return () => {
-      player.off('ended', handleEnded);
-      player.off('error', handleError);
+      if (!player.isDisposed()) {
+        player.off('ended', handleEnded);
+        player.off('error', handleError);
+      }
     };
-  }, [episodes, episodeNo, provider, dramaId, router, useNativeTextTracks]);
+  }, [playerReady, episodes, episodeNo, provider, dramaId, router]);
 
   useEffect(() => {
     const player = playerInstanceRef.current;
-    if (!player || !playbackData?.streamUrl) return;
+    if (!playerReady || !player || player.isDisposed() || !playbackData?.streamUrl) return;
 
     const sourceType = playbackData.mimeType || (playbackData.streamUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4');
     player.pause();
@@ -201,6 +228,7 @@ export default function SimplePlayer() {
     });
 
     const applySubtitleSelection = () => {
+      if (player.isDisposed()) return;
       const textTracks = player.textTracks() as unknown as ArrayLike<TextTrack | undefined>;
       let hasShownDefault = false;
 
@@ -219,6 +247,7 @@ export default function SimplePlayer() {
     };
 
     player.ready(() => {
+      if (player.isDisposed()) return;
       player.one('loadedmetadata', () => {
         applySubtitleSelection();
       });
@@ -230,16 +259,7 @@ export default function SimplePlayer() {
       }
       shouldAutoplayRef.current = false;
     });
-  }, [playbackData, subtitleTracks, useNativeTextTracks]);
-
-  useEffect(() => {
-    return () => {
-      if (playerInstanceRef.current) {
-        playerInstanceRef.current.dispose();
-        playerInstanceRef.current = null;
-      }
-    };
-  }, []);
+  }, [playerReady, playbackData, subtitleTracks]);
 
   const handleEpisodeSelect = (selectedEpisodeNo: number) => {
     if (selectedEpisodeNo !== episodeNo) {
@@ -294,15 +314,7 @@ export default function SimplePlayer() {
         )}
 
         <div className={`w-full h-full ${loading || error ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-          <div data-vjs-player className="w-full h-full">
-            <video
-              ref={playerElementRef}
-              className="video-js vjs-big-play-centered vjs-fill"
-              playsInline
-              controls
-              crossOrigin="anonymous"
-            />
-          </div>
+          <div ref={playerContainerRef} data-vjs-player className="w-full h-full" />
         </div>
       </div>
 
