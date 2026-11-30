@@ -73,11 +73,17 @@ export default function DramaDetailPage() {
 
       {/* Hero Section */}
       <div className="relative w-full aspect-4/5 bg-slate-900">
-        <img
-          src={drama.coverUrl}
-          className="w-full h-full object-cover"
-          alt={drama.title}
-        />
+        {drama.coverUrl ? (
+          <img
+            src={drama.coverUrl}
+            className="w-full h-full object-cover"
+            alt={drama.title}
+          />
+        ) : (
+          <div className="w-full h-full bg-slate-900 flex items-center justify-center text-slate-600 text-sm">
+            No Cover
+          </div>
+        )}
         <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-slate-950/40 to-transparent" />
 
         <div className="absolute bottom-6 left-6 right-6">

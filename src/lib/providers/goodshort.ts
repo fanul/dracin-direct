@@ -295,9 +295,9 @@ async function fetchChaptersFromOfficialPage(bookResourceUrl: string): Promise<{
 export async function fetchGoodShortDetail(bookResourceUrl: string): Promise<DramaDetail> {
   const dramaHtml = await fetchHtml(`/drama/${encodeURIComponent(bookResourceUrl)}`);
   const state = parseGoodShortInitialState(dramaHtml);
-  const bookDetail = (state.BookDetail as { bookInfo?: Record<string, unknown>; book?: Record<string, unknown> } | undefined);
-  const info = bookDetail?.bookInfo || bookDetail?.book || {};
-  const bookId = String(info.bookId || extractBookIdFromResource(bookResourceUrl));
+  const bookInfoModule = state.BookInfoModule as { book?: Record<string, unknown> } | undefined;
+  const bookDetail = state.BookDetail as { bookInfo?: Record<string, unknown>; book?: Record<string, unknown> } | undefined;
+  const info = bookInfoModule?.book || bookDetail?.bookInfo || bookDetail?.book || {};
   const title = String(info.bookName || info.title || bookResourceUrl);
   const coverUrl = String(info.cover || info.coverUrl || '');
   const synopsis = String(info.introduction || info.desc || '');
