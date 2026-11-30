@@ -12,7 +12,7 @@ import { getSupabaseClient } from '@/lib/db/client';
 import { logger, generateRequestId } from '@/lib/observability/logger';
 import { preflightEnvCheck, getLaunchModeConfig } from '@/lib/config/env';
 import { getCacheManager } from '@/lib/cache/redis';
-import { fetchHomeFromProviders } from '@/lib/services/provider-aggregator';
+import { fetchHomeFromProviders, type AggregatedResult } from '@/lib/services/provider-aggregator';
 import { dramaBoxProvider, fetchDramaBoxCatalog, fetchDramaBoxLatest, fetchDramaBoxRecommended, fetchDramaBoxTrending, fetchShortMaxCatalog, fetchShortMaxRegular, shortMaxProvider } from '@/lib/providers/dramabox';
 import { fetchSansekaiCatalog, sansekaiProviderInfo, sansekaiProviders } from '@/lib/providers/sansekai-catalog';
 import { dramaBiteProvider, fetchDramaBiteCatalog } from '@/lib/providers/dramabite';
@@ -48,6 +48,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   });
 
   try {
+    if (!envCheck.success) {
+      const homeData = await buildHomeData(requestId, userId, false);
+      return NextResponse.json({ data: homeData, meta: { requestId, timestamp: new Date().toISOString(), cache: 'miss' }, error: null } satisfies ApiResponse<HomeResponseData>);
+    }
     const cache = getCacheManager();
 
     const userCacheScope = userId || 'guest';
@@ -150,9 +154,10 @@ export async function GET(request: Request): Promise<NextResponse> {
 
 async function buildHomeData(
   requestId: string,
-  userId: string | null
+  userId: string | null,
+  optionalBackendsAvailable = true
 ): Promise<HomeResponseData> {
-  const providerHealthReport = await getLatestProviderHealthReport();
+  const providerHealthReport = optionalBackendsAvailable ? await getLatestProviderHealthReport() : { providerSummary: [], unavailableProviders: [] };
   const providerHealthGate = createProviderHealthGate(providerHealthReport);
 
   // Get launch mode configuration
@@ -163,12 +168,12 @@ async function buildHomeData(
   });
 
   // Fetch provider content with launch-aware fan-out limits
-  const providerResultsPromise = fetchHomeFromProviders({
+  const providerResultsPromise = optionalBackendsAvailable ? fetchHomeFromProviders({
     maxProviders: launchPolicy.maxProviderFanOut,
     shuffle: true,
     requestId,
     healthGate: providerHealthGate,
-  });
+  }).catch((): AggregatedResult[] => []) : Promise.resolve<AggregatedResult[]>([]);
   // Fetch all sections in parallel
   const [
     featured,
@@ -205,7 +210,7 @@ async function buildHomeData(
     { provider: 'dramabite', providerName: 'DramaBite', dramas: dramaBiteDramas, success: dramaBiteDramas.length > 0, latencyMs: 0 },
   );
 
-  const sansekaiCatalogs = await Promise.all(sansekaiProviders.map(async (provider) => {
+  const sansekaiCatalogs: Array<{ provider: (typeof sansekaiProviders)[number]; dramas: DramaCard[] }> = optionalBackendsAvailable ? await Promise.all(sansekaiProviders.map(async (provider) => {
     const cache = getCacheManager();
     const key = `sansekai:catalog:v1:${provider.slug}`;
     const cached = await cache.get<DramaCard[]>(key);
@@ -217,7 +222,7 @@ async function buildHomeData(
     } catch {
       return { provider, dramas: [] };
     }
-  }));
+  })) : [];
   for (const item of sansekaiCatalogs) {
     if (!item.dramas.length) continue;
     const replacement = { provider: item.provider.slug, providerName: item.provider.name, dramas: item.dramas, success: true, latencyMs: 0 };
